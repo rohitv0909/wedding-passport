@@ -30,6 +30,18 @@ test('invitation links preserve Unicode, apostrophes, and actual hyphens', () =>
   assert.equal(url.searchParams.get('lang'), 'hi');
 });
 
+test('long guest names are truncated by characters without splitting an emoji', () => {
+  const guest = 'A'.repeat(119) + '😀' + 'tail';
+  const url = new URL(core.buildInviteUrl('https://example.com/', { guest, eventIds: ['wedding'], lang: 'en' }));
+  assert.equal(url.searchParams.get('guest'), 'A'.repeat(119) + '😀');
+});
+
+test('a number entered without quotes is reported as an invalid WhatsApp config field', () => {
+  const edited = structuredClone(config);
+  edited.rsvp.whatsappNumber = 919876543210;
+  assert.ok(core.validateConfig(edited).some(issue => issue.includes('rsvp.whatsappNumber')));
+});
+
 test('dates are displayed in IST even when their source uses UTC', () => {
   assert.equal(typeof core.formatEventDate, 'function');
   const details = core.formatEventDate('2027-02-25T20:00:00Z', 'Asia/Kolkata', 'en');

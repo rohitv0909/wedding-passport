@@ -22,6 +22,15 @@ test('Hindi reception links hide the wedding and safely render personalized name
   assert.doesNotMatch(html, /<script>alert/);
 });
 
+test('long supplementary Unicode guest names do not break configured reply links', () => {
+  const edited = structuredClone(weddingConfig);
+  edited.rsvp.whatsappNumber = '919876543210';
+  const html = view.renderInvitation(edited, new URLSearchParams({ guest: 'A'.repeat(119) + '😀' + 'tail', events: 'wedding' }));
+  assert.match(html, /😀/);
+  assert.match(html, /wa\.me\/919876543210/);
+  assert.equal(html.match(/class="guest-greeting">Dear <span>(.*?)<\/span>/s)?.[1], 'A'.repeat(119) + '😀');
+});
+
 test('updating config changes the visible event date and enables only available actions', () => {
   assert.equal(typeof view.renderInvitation, 'function');
   const edited = structuredClone(weddingConfig);

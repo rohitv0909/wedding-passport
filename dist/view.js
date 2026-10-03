@@ -1,4 +1,4 @@
-import { escapeHtml as h, localized, formatEventDate, selectEvents, safeUrl, whatsappUrl } from './core.js';
+import { escapeHtml as h, localized, normalizeGuest, formatEventDate, selectEvents, safeUrl, whatsappUrl } from './core.js';
 
 export const copy = {
   en: {
@@ -105,7 +105,7 @@ function eventCard(event, config, lang, guest) {
 
 export function renderInvitation(config, params) {
   const lang = languageFor(config, params), t = copy[lang];
-  const guest = (params.get('guest') || '').trim().slice(0, 120);
+  const guest = normalizeGuest(params.get('guest'));
   const partner1 = localized(config.couple?.partner1, lang), partner2 = localized(config.couple?.partner2, lang);
   const events = selectEvents(config.events, params);
   const image = safeUrl(config.media?.illustrationUrl, 'media');

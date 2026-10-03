@@ -1,5 +1,6 @@
 // Shared behavior for the invitation, link generator, and calendar downloads.
 export const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export const normalizeGuest = value => Array.from(String(value ?? '').trim()).slice(0, 120).join('');
 
 export function localized(value, lang = 'en') {
   if (typeof value === 'string') return value;
@@ -41,7 +42,7 @@ export function buildInviteUrl(baseUrl, { guest = '', eventIds = [], lang = 'en'
   const url = new URL(baseUrl);
   url.search = '';
   url.hash = '';
-  if (guest.trim()) url.searchParams.set('guest', guest.trim().slice(0, 120));
+  if (normalizeGuest(guest)) url.searchParams.set('guest', normalizeGuest(guest));
   url.searchParams.set('events', [...new Set(eventIds)].filter(id => ['wedding', 'reception'].includes(id)).join(','));
   url.searchParams.set('lang', lang === 'hi' ? 'hi' : 'en');
   return url.href;
@@ -126,7 +127,7 @@ export function validateConfig(config) {
     if (end && (!start || end <= start)) issues.push(`${event.id}.endAt: must be later than startAt.`);
     for (const [field, kind] of [['mapsUrl', 'link'], ['mapsEmbedUrl', 'embed']]) if (event.venue?.[field] && !safeUrl(event.venue[field], kind)) issues.push(`${event.id}.venue.${field}: provide a valid HTTPS ${kind === 'embed' ? 'Google Maps embed src' : 'map'} URL.`);
   }
-  if (config.rsvp?.whatsappNumber && !/^[1-9]\d{6,14}$/.test(config.rsvp.whatsappNumber)) issues.push('rsvp.whatsappNumber: use 7–15 digits, including country code, without + or spaces.');
+  if (config.rsvp?.whatsappNumber && (typeof config.rsvp.whatsappNumber !== 'string' || !/^[1-9]\d{6,14}$/.test(config.rsvp.whatsappNumber))) issues.push('rsvp.whatsappNumber: use a quoted string of 7–15 digits, including country code, without + or spaces.');
   for (const field of ['illustrationUrl', 'soundtrackUrl']) if (config.media?.[field] && !safeUrl(config.media[field], 'media')) issues.push(`media.${field}: use a local asset path or HTTPS URL.`);
   return issues;
 }

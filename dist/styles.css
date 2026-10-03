@@ -58,7 +58,7 @@ h1 .ampersand { color: var(--gold); font-style: italic; font-size: .63em; }
 .passport-open .invited-stamp { animation: stamp-in .45s ease-out; }
 @keyframes stamp-in { from { transform: rotate(22deg) scale(1.25); opacity: .3; } to { transform: rotate(12deg) scale(1); opacity: 1; } }
 .chapter-ribbon { background: #e9decd; padding: 17px 20px; display: flex; justify-content: center; align-items: center; gap: 46px; color: #6c6558; font-size: 12px; letter-spacing: .12em; }
-.chapter-ribbon span:nth-child(2) { font-family: var(--serif); font-size: 21px; letter-spacing: .02em; }
+.chapter-ribbon span:nth-child(2) { font-family: var(--serif); font-size: 21px; letter-spacing: .02em; min-width: 0; overflow-wrap: anywhere; text-align: center; }
 .chapter-ribbon span:nth-child(odd) { color: #956e3b; }
 .events-section { padding: 87px 24px 90px; max-width: 1240px; margin: auto; }
 .section-heading { text-align: center; max-width: 620px; margin: 0 auto 45px; }
