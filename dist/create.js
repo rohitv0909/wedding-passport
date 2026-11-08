@@ -5,13 +5,22 @@ const studio = document.querySelector('#studio');
 const params = new URLSearchParams(location.search);
 let config, messageEdited = false;
 
+// Prefer the configured public address so links made locally still point at the live site.
+function defaultBase() {
+  try {
+    const url = new URL(config.siteUrl);
+    if (url.protocol === 'https:') return url.href;
+  } catch { /* fall back to the current address */ }
+  return new URL('./', location.href).href;
+}
+
 function render(values = {}) {
   const lang = languageFor(config, params), t = copy[lang];
   document.documentElement.lang = lang;
   document.title = `${t.makerLabel} | Wedding Passport`;
   const events = selectEvents(config.events, new URLSearchParams());
   const selected = values.events ?? events.map(e => e.id);
-  const base = values.base ?? new URL('./', location.href).href;
+  const base = values.base ?? defaultBase();
   studio.innerHTML = `<header class="site-header"><a class="brand" href="./"><span class="monogram">${h(monogram(config, lang))}</span><span class="brand-caption">${h(t.makerLabel)}</span></a><nav aria-label="${lang === 'hi' ? 'नेविगेशन' : 'Navigation'}"><a class="nav-link" href="./">${h(t.back)}</a><div class="language-switch" role="group" aria-label="Language / भाषा"><button type="button" data-lang="en" aria-pressed="${lang === 'en'}" lang="en">EN</button><button type="button" data-lang="hi" aria-pressed="${lang === 'hi'}" lang="hi">हिंदी</button></div></nav></header>
     <main class="studio-main"><div class="studio-heading"><p class="eyebrow">${h(t.makerLabel)}</p><h1>${h(t.makerTitle)}</h1><p>${h(t.makerIntro)}</p></div>
       <form id="invite-form" class="studio-form">

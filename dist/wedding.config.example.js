@@ -8,6 +8,11 @@ export const weddingConfig = {
   timeZone: "Asia/Kolkata", // IST. Times always display in this zone.
   defaultLanguage: "en", // "en" or "hi"; guests can switch languages.
 
+  // Public address of the invitation homepage (https, ending in /). The invitation
+  // studio uses it as the default "Website address", so links made locally still
+  // point at the live site. Leave empty to use the address you are browsing.
+  siteUrl: "",
+
   animations: {
     enabled: true, // Set false to disable decorative motion everywhere.
     intro: true, // Cinematic passport opening on the first visit.
@@ -83,7 +88,7 @@ export const weddingConfig = {
 
   media: {
     // Included fictional wedding illustration. Replace with your own asset if desired.
-    illustrationUrl: "assets/wedding-illustration.png",
+    illustrationUrl: "assets/wedding-illustration.jpg",
     // Optional: place an audio file in dist/assets, then set its path here.
     // Example: "assets/our-song.mp3". Audio always starts OFF, even after refresh.
     soundtrackUrl: "",

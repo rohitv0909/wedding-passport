@@ -368,18 +368,18 @@ Routine invitation content belongs in the config. Use this map when you want to 
 
 ## 10. Make the website available online
 
-The local preview does not publish the site. No hosting project has been registered for this invitation yet.
+The local preview does not publish the site. The live invitation is at **https://rohitverma.site/wedding-invitation/**.
 
-When ready:
+How it is hosted:
 
-1. Confirm both events' names, dates/times, venue addresses, and map destinations in the config.
-2. Add your reply number and soundtrack if wanted. Empty optional values can remain empty.
-3. Check ceremony-only, reception-only, and combined links in English and Hindi. Try both Skip and the complete opening sequence.
-4. Run the checks above.
-5. Ask the assistant: **“Publish this invitation with Sites and make it accessible to guests without a login.”** The complete `dist` directory is the static website to deploy; a public deployment URL is required before guests can access it.
-6. Open the online `/create.html` page, or enter that public invitation homepage URL in your local generator. Create and verify the links you will send.
+- **Cloudflare Worker `wedding-passport`** serves the `dist` folder as static assets (see `wrangler.jsonc`; there is no script). It is deployed by Workers Builds from the GitHub `main` branch with **no build command** and the deploy command `npx wrangler deploy`.
+- A router Worker (`site-router`) has the service binding `WEDDING_INVITATION` and strips the `/wedding-invitation` prefix, so this Worker sees `/`, `/create`, `/assets/...`. Keep all page URLs relative.
+- `siteUrl` in the config is the public address; the studio uses it as the default **Website address**, so links generated locally still point at the live site.
+- `dist/404.html` is the not-found page. It has inline CSS and an absolute home link because it can be served at any depth.
 
-After changing the config or assets later, **republish the updated site**. Saving a local file changes only your local copy until it is published again.
+**Changing names or dates:** the link-preview (Open Graph) tags in `dist/index.html` are static because WhatsApp does not run JavaScript. If you change the couple names or dates in the config, also update `og:title`, `og:description` and the matching description tags. A test enforces that the names match. `dist/assets/og-image.jpg` must stay 1200x630 and under 300 KB.
+
+To publish a change: run the checks, commit, and push to `main`. Workers Builds deploys it.
 
 ### Public website versus open-source repository
 

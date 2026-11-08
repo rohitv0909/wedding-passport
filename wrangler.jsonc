@@ -1,0 +1,15 @@
+{
+  // Cloudflare Worker with static assets: no script, Cloudflare serves ./dist directly.
+  "name": "wedding-passport",
+  "compatibility_date": "2026-11-01",
+
+  // Public address: https://rohitverma.site/wedding-invitation/
+  // The site-router Worker (binding WEDDING_INVITATION) strips the /wedding-invitation
+  // prefix, so this Worker sees "/", "/create", "/assets/..." and so on.
+  // Keep every page URL relative so it works under that prefix.
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "404-page",
+    "html_handling": "auto-trailing-slash"
+  }
+}

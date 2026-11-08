@@ -50,3 +50,10 @@ Finish: new standalone repository has no base branch or remote integration targe
 - WhatsApp invites: invitation links are now short (g, e, l; defaults omitted; legacy guest/events/lang still parsed, new names first). inviteMessage builds a bilingual WhatsApp-formatted invitation (single-code-point emoji only), whatsappShareUrl uses api.whatsapp.com/send with an optional normalised phone, and the studio gained an editable message, reset, copy, send button, phone field and link character count. Not done yet: Open Graph tags for the link preview card, which also need the deployed URL.
 - Full suite 59/59.
 - Final polish: the invite message now opens with a name-first bold headline (formatting characters stripped from the name) and joins couple names with "और" in Hindi; a malformed `e` shows the same "doesn't match an event" message as legacy `events`; `l` takes precedence only when present (empty falls back to the default language); WhatsApp numbers must not start with 0 and a bare 10-digit number gets an "add the country code" hint and is left out; the studio disables Copy, Send and Open and shows the existing errors instead of keeping stale output when inputs become invalid. Full suite 59/59.
+
+## 2026-11-08: Cloudflare Workers deploy prep
+
+- Added wrangler.jsonc (Worker `wedding-passport`, static assets from ./dist, 404-page handling, auto-trailing-slash), served at https://rohitverma.site/wedding-invitation/ through the site-router Worker, which strips the prefix. Added dist/404.html (bilingual, inline CSS, absolute home link, noindex).
+- Static Open Graph/Twitter/canonical tags in dist/index.html with absolute URLs; dist/assets/og-image.jpg (1200x630, 220 KB) cropped from the illustration. The hero illustration became a 337 KB JPEG (the 3.2 MB PNG had no transparency and was removed).
+- New optional config `siteUrl`: the studio's default Website address; validateConfig warns when it is not https or lacks a trailing slash.
+- New tests/deploy.test.mjs; full suite 65/65.

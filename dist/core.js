@@ -249,6 +249,10 @@ export function validateConfig(config) {
   catch { issues.push('timeZone: use an IANA zone such as Asia/Kolkata.'); }
   for (const partner of ['partner1', 'partner2']) if (!localized(config.couple?.[partner])) issues.push(`couple.${partner}: provide a name.`);
   if (!['en', 'hi'].includes(config.defaultLanguage)) issues.push('defaultLanguage: use en or hi.');
+  if (config.siteUrl) {
+    if (typeof config.siteUrl !== 'string' || !/^https:\/\//i.test(config.siteUrl.trim())) issues.push('siteUrl: use a full https:// address, or leave it empty.');
+    else if (!config.siteUrl.trim().endsWith('/')) issues.push('siteUrl: end the address with / so invitation links resolve correctly.');
+  }
   if (!Array.isArray(config.events)) return [...issues, 'events must be an array.'];
   const ids = new Set();
   for (const event of config.events) {
