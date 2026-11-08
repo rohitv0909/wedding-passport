@@ -9,8 +9,20 @@
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Wedding Passport</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&amp;family=DM+Sans:wght@400;500;600;700&amp;family=Noto+Serif+Devanagari:wght@400;500;600&amp;display=swap">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="motion.css">
   <script type="module" src="app.js"></script>
+  <script>
+    // If app.js (or something it imports) fails to load, don't leave guests on the loading text forever.
+    setTimeout(function () {
+      if (document.documentElement.dataset.ready) return;
+      var app = document.getElementById('app');
+      if (app) app.innerHTML = '<p class="loading-message" role="alert">Couldn\u2019t load the invitation \u2014 please refresh. / निमंत्रण लोड नहीं हो सका — कृपया पेज रीफ़्रेश करें।</p>';
+    }, 8000);
+  </script>
 </head>
 <body>
   <div id="app"><p class="loading-message" role="status">Opening your invitation… / आपका निमंत्रण खुल रहा है…</p></div>

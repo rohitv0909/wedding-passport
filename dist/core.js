@@ -17,34 +17,122 @@ export function parseDate(value) {
   return Number.isFinite(date.getTime()) ? date : null;
 }
 
+// A calendar date has no start time or timezone instant. Noon UTC is used only
+// to validate/format its calendar components; it is never displayed or exported.
+const parseDateOnly = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? parseDate(`${value}T12:00:00Z`) : null;
+
+const shortZoneName = (timeZone, date) => new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'short' }).formatToParts(date).find(part => part.type === 'timeZoneName')?.value || timeZone;
+
 export function formatEventDate(value, timeZone = 'Asia/Kolkata', lang = 'en') {
-  const date = parseDate(value);
+  const timedDate = parseDate(value);
+  const date = timedDate || parseDateOnly(value);
   if (!date) return null;
+  if (!timedDate) timeZone = 'UTC'; // Keep a date-only invitation on its named day.
   const locale = lang === 'hi' ? 'hi-IN' : 'en-IN';
   // An invalid zone is diagnosed by validateConfig; keep the invitation usable.
   try { new Intl.DateTimeFormat('en', { timeZone }).format(date); }
   catch { timeZone = 'Asia/Kolkata'; }
   return {
     date: new Intl.DateTimeFormat(locale, { timeZone, day: 'numeric', month: 'long', year: 'numeric' }).format(date),
-    time: new Intl.DateTimeFormat(locale, { timeZone, hour: 'numeric', minute: '2-digit', hour12: true }).format(date),
-    zone: timeZone === 'Asia/Kolkata' ? 'IST' : timeZone,
+    time: timedDate ? new Intl.DateTimeFormat(locale, { timeZone, hour: 'numeric', minute: '2-digit', hour12: true }).format(date) : null,
+    zone: timedDate ? (timeZone === 'Asia/Kolkata' ? 'IST' : shortZoneName(timeZone, date)) : null,
   };
 }
 
+// Short links use g / e / l; the older guest / events / lang names keep working, new names first.
+const EVENT_CODES = { w: 'wedding', r: 'reception' };
+export const guestFromParams = params => normalizeGuest(params.has('g') ? params.get('g') : params.get('guest'));
+export const languageFromParams = (params, defaultLanguage = 'en') => (((params.has('l') ? params.get('l') : params.get('lang')) || defaultLanguage) === 'hi' ? 'hi' : 'en');
+
 export function selectEvents(events, params) {
   const available = Array.isArray(events) ? events.filter(e => e && ['wedding', 'reception'].includes(e.id)) : [];
+  if (params.has('e')) {
+    // Unknown codes are ignored; if none is recognised nothing matches, like an unrecognised legacy events value.
+    const wanted = new Set(Array.from(params.get('e').toLowerCase(), code => EVENT_CODES[code]).filter(Boolean));
+    return available.filter(e => wanted.has(e.id));
+  }
   if (!params.has('events')) return available;
   const selected = new Set(params.get('events').split(',').map(id => id.trim()));
   return available.filter(e => selected.has(e.id));
 }
 
-export function buildInviteUrl(baseUrl, { guest = '', eventIds = [], lang = 'en' }) {
+const zonedParts = (timeZone, date) => Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }).formatToParts(date).map(part => [part.type, +part.value]));
+const zoneOffset = (timeZone, instant) => {
+  const p = zonedParts(timeZone, instant);
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(instant.getTime() / 1000) * 1000;
+};
+// The instant at which a calendar date begins in a zone; derived through Intl so DST is respected.
+// Where DST begins at midnight, that instant does not exist locally: the day starts at the first moment that is on the date.
+function zonedMidnight(year, month, day, timeZone) {
+  const wall = Date.UTC(year, month - 1, day);
+  const first = wall - zoneOffset(timeZone, new Date(wall));
+  const second = wall - zoneOffset(timeZone, new Date(first));
+  const onDate = instant => { const p = zonedParts(timeZone, new Date(instant)); return p.year === year && p.month === month && p.day === day; };
+  const candidates = [first, second].sort((a, b) => a - b);
+  return new Date(candidates.find(onDate) ?? candidates[1]);
+}
+
+const usableZone = timeZone => {
+  try { new Intl.DateTimeFormat('en', { timeZone }).format(); return timeZone; }
+  catch { return 'Asia/Kolkata'; }
+};
+
+// Pure countdown arithmetic shared by first render and the browser ticker.
+export function countdownFrom(startMs, endMs, nowMs) {
+  if (nowMs >= endMs) return { state: 'past', parts: { days: 0, hours: 0, minutes: 0, seconds: 0 } };
+  if (nowMs >= startMs) return { state: 'live', parts: { days: 0, hours: 0, minutes: 0, seconds: 0 } };
+  const total = Math.floor((startMs - nowMs) / 1000);
+  return { state: 'upcoming', parts: { days: Math.floor(total / 86400), hours: Math.floor(total % 86400 / 3600), minutes: Math.floor(total % 3600 / 60), seconds: total % 60 } };
+}
+
+export function countdownState(event, timeZone = 'Asia/Kolkata', now = new Date()) {
+  timeZone = usableZone(timeZone);
+  const timedStart = parseDate(event?.startAt);
+  const dateOnly = !timedStart && parseDateOnly(event?.startAt);
+  if (!timedStart && !dateOnly) return null;
+  let year, month, day, target;
+  if (timedStart) {
+    ({ year, month, day } = zonedParts(timeZone, timedStart));
+    target = timedStart;
+  } else {
+    [year, month, day] = event.startAt.split('-').map(Number);
+    target = zonedMidnight(year, month, day, timeZone);
+  }
+  const explicitEnd = parseDate(event.endAt);
+  const nextDay = new Date(Date.UTC(year, month - 1, day + 1));
+  const end = explicitEnd && explicitEnd > target ? explicitEnd : zonedMidnight(nextDay.getUTCFullYear(), nextDay.getUTCMonth() + 1, nextDay.getUTCDate(), timeZone);
+  return { ...countdownFrom(target.getTime(), end.getTime(), now.getTime()), target, end };
+}
+
+// Countdown cards to show: enabled in config, selected by the guest link, dated, and not yet over.
+export function countdownItems(config, params, now = new Date()) {
+  return selectEvents(config.events, params)
+    .filter(event => config.countdown?.[event.id] === true)
+    .map(event => ({ event, ...countdownState(event, config.timeZone, now) }))
+    .filter(item => item.state && item.state !== 'past');
+}
+
+export function isLocalHost(hostname) {
+  const host = String(hostname ?? '').toLowerCase().replace(/\.$/, '');
+  if (['localhost', '0.0.0.0', '[::1]', '::1'].includes(host) || host.endsWith('.local') || host.endsWith('.localhost')) return true;
+  if (/^\[?(f[cd][0-9a-f]{0,2}|fe[89ab][0-9a-f]?):/.test(host)) return true; // IPv6 unique-local and link-local
+  const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/);
+  if (!ipv4) return false;
+  const [a, b] = [+ipv4[1], +ipv4[2]];
+  return a === 127 || a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31) || (a === 169 && b === 254) || (a === 100 && b >= 64 && b <= 127);
+}
+
+export function buildInviteUrl(baseUrl, { guest = '', eventIds = [], lang = 'en', config = {} }) {
   const url = new URL(baseUrl);
   url.search = '';
   url.hash = '';
-  if (normalizeGuest(guest)) url.searchParams.set('guest', normalizeGuest(guest));
-  url.searchParams.set('events', [...new Set(eventIds)].filter(id => ['wedding', 'reception'].includes(id)).join(','));
-  url.searchParams.set('lang', lang === 'hi' ? 'hi' : 'en');
+  const available = (Array.isArray(config.events) ? selectEvents(config.events, new URLSearchParams()) : [{ id: 'wedding' }, { id: 'reception' }]).map(e => e.id);
+  const chosen = new Set(eventIds);
+  const codes = Object.entries(EVENT_CODES).filter(([, id]) => available.includes(id) && chosen.has(id));
+  if (normalizeGuest(guest)) url.searchParams.set('g', normalizeGuest(guest));
+  // Selecting everything is the default, so it needs no parameter.
+  if (codes.length && codes.length < available.length) url.searchParams.set('e', codes.map(([code]) => code).join(''));
+  if ((lang === 'hi' ? 'hi' : 'en') !== (config.defaultLanguage === 'hi' ? 'hi' : 'en')) url.searchParams.set('l', lang === 'hi' ? 'hi' : 'en');
   return url.href;
 }
 
@@ -81,6 +169,15 @@ function foldLine(line) {
   return result;
 }
 
+// Stable across time edits (so re-importing updates the guest's entry) yet distinct per couple and per day.
+function calendarUid(event, config) {
+  const slug = ['partner1', 'partner2'].map(key => localized(config.couple?.[key], 'en').normalize('NFKD').replace(/\p{M}/gu, '').replace(/[^a-z0-9]+/gi, '-').replace(/^-+|-+$/g, '').toLowerCase()).filter(Boolean).join('-');
+  const identity = JSON.stringify([config.couple?.partner1 ?? '', config.couple?.partner2 ?? '', event.id, String(event.startAt ?? '').slice(0, 10)]);
+  let hash = 0x811c9dc5; // FNV-1a over UTF-16 code units
+  for (let index = 0; index < identity.length; index++) hash = Math.imul(hash ^ identity.charCodeAt(index), 0x01000193) >>> 0;
+  return `${event.id}-${slug ? `${slug}-` : ''}${hash.toString(16).padStart(8, '0')}@wedding-passport`;
+}
+
 export function makeCalendar(event, config, lang = 'en', now = new Date()) {
   const start = parseDate(event.startAt);
   if (!start) return null;
@@ -90,11 +187,47 @@ export function makeCalendar(event, config, lang = 'en', now = new Date()) {
   const description = [localized(config.invitation?.message, lang), safeUrl(venue.mapsUrl)].filter(Boolean).join('\n');
   const lines = [
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Wedding Passport//Invitation//EN', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT',
-    `UID:${event.id}-${start.getTime()}@wedding-passport`, `DTSTAMP:${calendarDate(now)}`, `DTSTART:${calendarDate(start)}`,
+    `UID:${calendarUid(event, config)}`, `DTSTAMP:${calendarDate(now)}`, `DTSTART:${calendarDate(start)}`,
   ];
-  if (end && end > start) lines.push(`DTEND:${calendarDate(end)}`);
+  // Without DTEND or DURATION, RFC 5545 makes the event zero-length.
+  lines.push(end && end > start ? `DTEND:${calendarDate(end)}` : 'DURATION:PT4H');
   lines.push(`SUMMARY:${calendarEscape(`${localized(event.title, lang)} — ${coupleNames(config, lang)}`)}`, `LOCATION:${calendarEscape(location)}`, `DESCRIPTION:${calendarEscape(description)}`, 'END:VEVENT', 'END:VCALENDAR');
   return lines.map(foldLine).join('\r\n') + '\r\n';
+}
+
+// Single code point, long-supported emoji only: no variation selectors or joiners, which older WhatsApp clients garble.
+const EVENT_EMOJI = { wedding: '\u{1F48D}', reception: '\u{1F942}' };
+const MESSAGE_COPY = {
+  en: { named: name => `*${name}*, you're invited!`, anonymous: "*You're invited!*", and: '&', invite: names => `${names} warmly invite you to celebrate with them.`, tba: 'Date to be announced', open: 'Open your invitation', close: 'Please RSVP from the invitation.' },
+  hi: { named: name => `*${name}*, आप सादर आमंत्रित हैं!`, anonymous: '*आप सादर आमंत्रित हैं!*', and: 'और', invite: names => `${names} आपको अपनी खुशियों में शामिल होने के लिए प्रेम से आमंत्रित करते हैं।`, tba: 'तिथि जल्द साझा की जाएगी', open: 'अपना निमंत्रण खोलें', close: 'कृपया निमंत्रण से उत्तर दें।' },
+};
+
+// WhatsApp-formatted invitation text to send to a guest; the link sits alone on its line so a preview can be built.
+export function inviteMessage(config, { guest = '', eventIds = [], lang = 'en', url = '' }) {
+  lang = lang === 'hi' ? 'hi' : 'en';
+  const t = MESSAGE_COPY[lang];
+  // WhatsApp formatting characters in a free-text name would break the bold headline.
+  const name = normalizeGuest(guest).replace(/[*_~]/g, '').trim();
+  const invited = new Set(eventIds);
+  const lines = selectEvents(config.events, new URLSearchParams()).filter(event => invited.has(event.id)).map(event => {
+    const date = formatEventDate(event.startAt, config.timeZone, lang);
+    const when = date ? (date.time ? `${date.date}, ${date.time} ${date.zone}` : date.date) : t.tba;
+    return `${EVENT_EMOJI[event.id]} *${localized(event.title, lang)}* — ${when}`;
+  });
+  const names = `${localized(config.couple?.partner1, lang)} ${t.and} ${localized(config.couple?.partner2, lang)}`;
+  return [`\u{1F48C} ${name ? t.named(name) : t.anonymous}`, t.invite(names), '', ...(lines.length ? [...lines, ''] : []), `${t.open} \u{1F447}`, url, '', `\u{1F64F} ${t.close}`].join('\n');
+}
+
+// Digits only, 7-15 long without a leading 0, or '' when the entry cannot be a phone number.
+export const normalizePhone = value => { const digits = String(value ?? '').replace(/[\s+\-()]/g, ''); return /^[1-9]\d{6,14}$/.test(digits) ? digits : ''; };
+
+// A bare 10-digit national number (no +) would silently be read as another country's code.
+export const phoneNeedsCountryCode = value => !String(value ?? '').trim().startsWith('+') && /^\d{10}$/.test(String(value ?? '').replace(/[\s\-()]/g, ''));
+
+// api.whatsapp.com/send is used instead of wa.me, whose redirect can mangle 4-byte emoji on WhatsApp Web and desktop.
+export function whatsappShareUrl(text, phone = '') {
+  const digits = normalizePhone(phone);
+  return `https://api.whatsapp.com/send?${digits ? `phone=${digits}&` : ''}text=${encodeURIComponent(text)}`;
 }
 
 export function whatsappUrl(event, config, lang = 'en', guest = '') {
@@ -122,10 +255,20 @@ export function validateConfig(config) {
     if (!event || !['wedding', 'reception'].includes(event.id)) { issues.push('events: use wedding and reception IDs.'); continue; }
     if (ids.has(event.id)) issues.push(`${event.id}: event IDs must be unique.`);
     ids.add(event.id);
-    for (const field of ['startAt', 'endAt']) if (event[field] != null && !parseDate(event[field])) issues.push(`${event.id}.${field}: use an ISO timestamp with an offset, or null.`);
+    if (event.startAt != null && !parseDate(event.startAt) && !parseDateOnly(event.startAt)) issues.push(`${event.id}.startAt: use YYYY-MM-DD, an ISO timestamp with an offset, or null.`);
+    if (event.endAt != null && !parseDate(event.endAt)) issues.push(`${event.id}.endAt: use an ISO timestamp with an offset, or null.`);
     const start = parseDate(event.startAt), end = parseDate(event.endAt);
-    if (end && (!start || end <= start)) issues.push(`${event.id}.endAt: must be later than startAt.`);
+    if (end && !start) issues.push(`${event.id}.endAt: requires a timed startAt (a full timestamp with an offset).`);
+    else if (end && end <= start) issues.push(`${event.id}.endAt: must be later than startAt.`);
     for (const [field, kind] of [['mapsUrl', 'link'], ['mapsEmbedUrl', 'embed']]) if (event.venue?.[field] && !safeUrl(event.venue[field], kind)) issues.push(`${event.id}.venue.${field}: provide a valid HTTPS ${kind === 'embed' ? 'Google Maps embed src' : 'map'} URL.`);
+  }
+  for (const flag of ['enabled', 'intro', 'introOncePerSession']) if (config.animations?.[flag] !== undefined && typeof config.animations[flag] !== 'boolean') issues.push(`animations.${flag}: use true or false.`);
+  if (config.countdown !== undefined) {
+    if (!config.countdown || typeof config.countdown !== 'object' || Array.isArray(config.countdown)) issues.push('countdown: use an object such as { wedding: true, reception: true }.');
+    else for (const [key, value] of Object.entries(config.countdown)) {
+      if (!['wedding', 'reception'].includes(key)) issues.push(`countdown.${key}: unknown setting; use wedding or reception.`);
+      else if (typeof value !== 'boolean') issues.push(`countdown.${key}: use true or false.`);
+    }
   }
   if (config.rsvp?.whatsappNumber && (typeof config.rsvp.whatsappNumber !== 'string' || !/^[1-9]\d{6,14}$/.test(config.rsvp.whatsappNumber))) issues.push('rsvp.whatsappNumber: use a quoted string of 7–15 digits, including country code, without + or spaces.');
   for (const field of ['illustrationUrl', 'soundtrackUrl']) if (config.media?.[field] && !safeUrl(config.media[field], 'media')) issues.push(`media.${field}: use a local asset path or HTTPS URL.`);

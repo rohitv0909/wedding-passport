@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const serverModule = await import('../scripts/serve.mjs').catch(() => ({}));
+const serverModule = await import('../scripts/serve.mjs');
 
 test('preview serves the invitation and fresh config, and keeps nonpublic files outside its root', async () => {
   assert.equal(typeof serverModule.createPreviewServer, 'function', 'preview server is not implemented');

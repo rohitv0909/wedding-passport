@@ -1,7 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { weddingConfig } from '../dist/wedding.config.js';
-const view = await import('../dist/view.js').catch(() => ({}));
+const view = await import('../dist/view.js');
+
+// Behavior checks must stay independent of the couple's editable live details.
+const weddingConfig = {
+  timeZone: 'Asia/Kolkata', defaultLanguage: 'en',
+  couple: { partner1: { en: 'Aarav', hi: 'आरव' }, partner2: { en: 'Ananya', hi: 'अनन्या' } },
+  invitation: { message: { en: 'Join us.', hi: 'हमारे साथ जुड़ें।' }, hosts: { en: '', hi: '' } },
+  events: [
+    { id: 'wedding', title: { en: 'Wedding Ceremony', hi: 'विवाह समारोह' }, startAt: null, endAt: null, venue: { name: { en: 'Ceremony Venue', hi: 'विवाह स्थल' }, address: { en: '', hi: '' }, mapsUrl: '', mapsEmbedUrl: '' } },
+    { id: 'reception', title: { en: 'Reception', hi: 'स्वागत समारोह' }, startAt: null, endAt: null, venue: { name: { en: 'Reception Venue', hi: 'स्वागत समारोह स्थल' }, address: { en: '', hi: '' }, mapsUrl: '', mapsEmbedUrl: '' } },
+  ],
+  rsvp: { whatsappNumber: '' }, media: { illustrationUrl: '', soundtrackUrl: '' },
+};
 
 test('blank config shows coming-soon details without dead map, calendar, RSVP, or audio controls', () => {
   assert.equal(typeof view.renderInvitation, 'function', 'invitation rendering is not implemented');
@@ -53,9 +64,104 @@ test('updating config changes the visible event date and enables only available 
   assert.doesNotMatch(html, /autoplay/);
 });
 
+test('date-only invitations show the confirmed date without inventing a start time or calendar instant', () => {
+  const edited = structuredClone(weddingConfig);
+  edited.events[0].startAt = '2027-01-28';
+  const html = view.renderInvitation(edited, new URLSearchParams('events=wedding'));
+  assert.match(html, /28 January 2027/);
+  assert.match(html, /Time to be confirmed/);
+  assert.doesNotMatch(html, /data-calendar=|12:00/);
+  const hindi = view.renderInvitation(edited, new URLSearchParams('events=wedding&lang=hi'));
+  assert.match(hindi, /28 जनवरी 2027/);
+  assert.match(hindi, /समय जल्द साझा करेंगे/);
+});
+
 test('a malformed event selection is explained rather than revealing unintended events', () => {
   assert.equal(typeof view.renderInvitation, 'function');
   const html = view.renderInvitation(weddingConfig, new URLSearchParams('events=other'));
   assert.match(html, /doesn’t match an event/);
   assert.doesNotMatch(html, /id="wedding"|id="reception"/);
+});
+
+const countdownView = (extra = {}) => {
+  const edited = structuredClone(weddingConfig);
+  edited.countdown = { wedding: true, reception: true };
+  edited.events[0].startAt = '2027-02-25T19:00:00+05:30';
+  edited.events[1].startAt = '2027-02-27';
+  Object.assign(edited, extra);
+  return edited;
+};
+
+test('countdown section renders correct first-paint numbers between the ribbon and events', () => {
+  const html = view.renderInvitation(countdownView(), new URLSearchParams(), new Date('2027-02-23T12:58:55Z'));
+  assert.match(html, /<section class="countdown-section" id="countdown"/);
+  assert.ok(html.indexOf('chapter-ribbon') < html.indexOf('id="countdown"') && html.indexOf('id="countdown"') < html.indexOf('id="events"'));
+  assert.match(html, /role="timer"/);
+  assert.doesNotMatch(html.slice(html.indexOf('id="countdown"'), html.indexOf('id="events"')), /aria-live/);
+  assert.match(html, /data-countdown-target="2027-02-25T13:30:00.000Z"/);
+  assert.match(html, /data-countdown-end="2027-02-25T18:30:00.000Z"/);
+  assert.match(html, /data-unit="days">2</);
+  assert.match(html, /data-unit="minutes">31</);
+  assert.match(html, /data-unit="seconds">05</);
+  assert.match(html, /2 days to go/);
+});
+
+test('countdown section is absent when disabled, unconfigured, excluded, or finished', () => {
+  const now = new Date('2027-02-01T00:00:00Z');
+  const render = (edited, query = '', when = now) => view.renderInvitation(edited, new URLSearchParams(query), when);
+  assert.doesNotMatch(render(countdownView({ countdown: { wedding: false, reception: false } })), /id="countdown"/);
+  const missing = countdownView(); delete missing.countdown;
+  assert.doesNotMatch(render(missing), /id="countdown"/);
+  assert.doesNotMatch(render(countdownView({ countdown: { wedding: true } }), 'events=reception'), /id="countdown"/);
+  assert.doesNotMatch(render(countdownView(), '', new Date('2028-01-01T00:00:00Z')), /id="countdown"/);
+});
+
+test('countdown shows one card per enabled event, a live message, and Hindi copy', () => {
+  const html = view.renderInvitation(countdownView({ countdown: { wedding: true } }), new URLSearchParams(), new Date('2027-02-01T00:00:00Z'));
+  assert.equal(html.match(/data-countdown-target=/g).length, 1);
+  const live = view.renderInvitation(countdownView(), new URLSearchParams('lang=hi'), new Date('2027-02-25T14:00:00Z'));
+  assert.match(live, /data-state="live"/);
+  assert.match(live, /समारोह शुरू हो चुके हैं/);
+  assert.match(live, /दिन/);
+  const english = view.renderInvitation(countdownView(), new URLSearchParams(), new Date('2027-02-25T14:00:00Z'));
+  assert.match(english, /The celebrations have begun/);
+});
+
+test('the music button exposes its state only through its visible text', () => {
+  const edited = structuredClone(weddingConfig);
+  edited.media.soundtrackUrl = 'assets/song.mp3';
+  assert.match(view.renderInvitation(edited, new URLSearchParams()), /data-music>[\s\S]*?<span>Play music<\/span>/);
+  assert.doesNotMatch(view.renderInvitation(edited, new URLSearchParams()), /data-music[^>]*aria-(pressed|label)/);
+  assert.match(view.renderInvitation(edited, new URLSearchParams('lang=hi')), /<span>संगीत चलाएं<\/span>/);
+});
+
+test('the map iframe does not leak the guest name through its referrer', () => {
+  const edited = structuredClone(weddingConfig);
+  edited.events[0].venue.mapsEmbedUrl = 'https://www.google.com/maps/embed?pb=example';
+  const html = view.renderInvitation(edited, new URLSearchParams('events=wedding'));
+  assert.match(html, /referrerpolicy="strict-origin-when-cross-origin"/);
+  assert.doesNotMatch(html, /no-referrer-when-downgrade/);
+});
+
+test('compact and legacy invitation links render the same guest, events and language', () => {
+  const compact = view.renderInvitation(weddingConfig, new URLSearchParams('g=सीमा&e=r&l=hi'));
+  const legacy = view.renderInvitation(weddingConfig, new URLSearchParams('guest=सीमा&events=reception&lang=hi'));
+  for (const html of [compact, legacy]) {
+    assert.match(html, /सीमा/);
+    assert.match(html, /id="reception"/);
+    assert.doesNotMatch(html, /id="wedding"/);
+  }
+  assert.equal(view.languageFor(weddingConfig, new URLSearchParams('l=hi')), 'hi');
+  assert.equal(view.languageFor(weddingConfig, new URLSearchParams('l=en&lang=hi')), 'en');
+  const bad = view.renderInvitation(weddingConfig, new URLSearchParams('e=zz'));
+  assert.match(bad, /doesn’t match an event/);
+  assert.doesNotMatch(bad, /id="wedding"|id="reception"/);
+});
+
+test('studio copy has English and Hindi for the invite message tools', () => {
+  for (const key of ['messageLabel', 'messageHint', 'resetMessage', 'copyMessage', 'sendWhatsApp', 'phoneLabel', 'phoneHint', 'phoneInvalid', 'phoneCountry', 'baseInvalid', 'charCount']) {
+    assert.ok(view.copy.en[key] && view.copy.hi[key], key);
+  }
+  assert.equal('music' in view.copy.en, false);
+  assert.equal('music' in view.copy.hi, false);
 });

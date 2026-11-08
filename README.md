@@ -1,66 +1,400 @@
-# Wedding Passport
+# Wedding Passport — Setup and Editing Guide
 
-A mobile-first wedding invitation with English/Hindi, event-specific personalized links, a custom illustration, IST calendar downloads, Google Maps, and optional WhatsApp replies and music. No dependencies, accounts, or database.
+A customizable wedding invitation with English/Hindi, a cinematic passport opening, personalized guest links, separate ceremony/reception details, maps, calendar downloads, and optional WhatsApp replies and music.
 
-## Preview
+**Most updates happen in one file: [dist/wedding.config.js](dist/wedding.config.js).** Edit it, save, and refresh your browser.
 
-With Node.js 20 or newer, open a terminal in this folder and run:
+The website currently runs locally. Making it available to guests online and releasing its source as an open-source template are separate future steps.
+
+## 1. Start, open, and stop the website
+
+### Where to run commands
+
+In VS Code, choose **Terminal → New Terminal**. Use PowerShell and make sure you are inside the project folder:
+
+```powershell
+cd "F:\Learning Projects\wedding-passport"
+```
+
+You need Node.js installed. Development has been verified with **Node.js 24.12.0**. Check your installation with:
+
+```powershell
+node --version
+npm.cmd --version
+```
+
+There are no external packages to install and no build step. You can start directly:
 
 ```powershell
 npm.cmd run dev
 ```
 
-Open **http://127.0.0.1:4173/** for the invitation and **http://127.0.0.1:4173/create.html** to create guest links. No npm install is necessary. `npm.cmd` avoids PowerShell's script-execution restriction on this computer; other platforms can use `npm`. Opening HTML by double-click will not work reliably because browsers require a web server for JavaScript modules.
+Keep this terminal running. Open these addresses in your browser:
 
-If the port is already occupied, set another port before starting:
+| What you want to do | Where to go |
+| --- | --- |
+| View the invitation and its opening animation | [http://127.0.0.1:4173/](http://127.0.0.1:4173/) |
+| Create personalized invitation links | [http://127.0.0.1:4173/create.html](http://127.0.0.1:4173/create.html) |
+| Jump straight to the event details | [http://127.0.0.1:4173/#events](http://127.0.0.1:4173/#events) |
+
+Use the server address rather than double-clicking `index.html`: browser JavaScript modules need to be served over HTTP.
+
+**To stop:** press **Ctrl+C** in the terminal that started the server. If asked `Terminate batch job (Y/N)?`, enter **Y**.
+
+**If the server is already running:** save your changes and refresh its existing browser tab. You do not need to start another server.
+
+### If port 4173 is already in use
+
+`EADDRINUSE` means another process already occupies that port. First check whether the invitation is already open at the address above. You can use that running preview, stop it from its original terminal, or start your preview on another port:
 
 ```powershell
 $env:PORT = '4174'
 npm.cmd run dev
 ```
 
-## One place to edit
+Then use `http://127.0.0.1:4174/` and `http://127.0.0.1:4174/create.html`.
 
-Edit **dist/wedding.config.js**, save, and refresh the browser. `dist` contains the authored website source; do not delete it as build output. All guest invitations share this config, so names, dates, locations, calendar downloads, and reply messages update together. Keep the object keys and the event IDs `wedding` and `reception` unchanged.
+After stopping the server, reset the port for future starts in the same terminal:
 
-- **Names and wording:** replace each `en` and `hi` string. An empty Hindi value falls back to English. `hosts` and `dressCode` are optional.
-- **Dates:** replace `null` with a quoted ISO timestamp including its offset: `"2027-02-25T19:00:00+05:30"`. This example means **25 February 2027, 7 PM IST**; it is not your actual date. `endAt` is optional and must be later than `startAt`. All dates display using `Asia/Kolkata`, regardless of the guest's device timezone. Calendar files contain the equivalent UTC instant.
-- **Venue:** update name and full address in both languages. Paste the Google Maps share link into `mapsUrl`.
-- **Map embed:** in Google Maps choose **Share → Embed a map**. Copy the URL inside the iframe's `src="..."` into `mapsEmbedUrl`, not the entire `<iframe>`. Keep plain `&` characters rather than `&amp;`. Only HTTPS `www.google.com/maps/embed` URLs are accepted.
-- **WhatsApp:** enter country code plus phone number as a **quoted string** of digits. For India: `91` followed by your 10-digit number. It becomes public through the reply button. Guests must fill in and send their replies; opening WhatsApp does not send anything or confirm attendance automatically.
-- **Illustration:** the included fictional artwork is in `dist/assets/wedding-illustration.png`. Set `illustrationUrl` to another local asset path or HTTPS image URL if desired. It does not portray the real couple.
-- **Music:** place your soundtrack in `dist/assets`, then set `soundtrackUrl: "assets/our-song.mp3"`. The Play button appears only when configured; audio always starts off. Leave the field empty for a silent experience.
-
-Blank dates show “Details coming soon.” Missing optional URLs hide their controls. Invalid URLs and dates are not used. Diagnostics appear in the browser console with the config field to fix. The page still loads when values are invalid; if the JS file has a syntax error, it shows a load-error message instead. Preserve commas and quoted strings; escape embedded quote characters when editing.
-
-## Guest links
-
-Use `/create.html` to select ceremony, reception, or both and enter an optional guest/family name. Hindi names, apostrophes, and hyphens are supported. The generator keeps no guest list and does not store the entered names.
-
-Example URL shapes:
-
-```text
-/?guest=The+Sharma+Family&events=wedding&lang=en
-/?guest=The+Sharma+Family&events=reception&lang=hi
-/?events=wedding,reception&lang=en
+```powershell
+Remove-Item Env:PORT -ErrorAction SilentlyContinue
 ```
 
-Without an `events` parameter, both events appear. A supplied selection with no known event displays a helpful message instead of revealing both. Event-specific links tailor the view; they are not access controls, and anyone can change or forward them. Your contact number and event details are public content; never store passwords in the config.
+On Windows, `npm.cmd` avoids PowerShell's restriction on running `npm.ps1`. On other platforms, use `npm run dev` and change into the equivalent project folder.
 
-Local `127.0.0.1` links work only on this computer. After publishing, open the online `/create.html` page or enter your published website address in the generator. Config changes keep existing personalized URLs valid once the updated site is republished.
+## 2. Find the setting you want to change
 
-## Launch
+Open [dist/wedding.config.js](dist/wedding.config.js) in your editor. Use **Ctrl+F** to find a property from this table:
 
-The template version is intentionally **not published**. Before launch, replace names, dates and venues; check both maps; confirm the reply number; and view each invitation combination in both languages. Publishing was requested only after your real details are supplied and verified.
+| What to change | Property inside the config | What to enter |
+| --- | --- | --- |
+| Couple's names | `couple.partner1` and `couple.partner2` | English and Hindi names |
+| Invitation message | `invitation.message` | English and Hindi invitation wording |
+| Family/host names | `invitation.hosts` | Optional names; leave empty to hide |
+| Ceremony details | Entry with `id: "wedding"` in `events` | Its title, date/time, venue, and dress code |
+| Reception details | Entry with `id: "reception"` in `events` | Its title, date/time, venue, and dress code |
+| Start date/time | Event's `startAt` | Date only or a complete timestamp; see below |
+| End time | Event's `endAt` | Optional complete timestamp; otherwise `null` |
+| Venue name/address | Event's `venue.name` and `venue.address` | English and Hindi versions |
+| Directions button | Event's `venue.mapsUrl` | Google Maps share URL |
+| Expandable map | Event's `venue.mapsEmbedUrl` | Only the embed's `src` URL |
+| Dress code | Event's `dressCode` | Optional English/Hindi text |
+| WhatsApp replies | `rsvp.whatsappNumber` | Your number as a quoted string of digits, including country code |
+| Main illustration | `media.illustrationUrl` | Local asset path or HTTPS image URL |
+| Background music | `media.soundtrackUrl` | Optional audio path; empty hides the music button |
+| Countdown | `countdown.wedding` and `countdown.reception` | `true` to show a countdown to that event, `false` to hide it |
+| Animation settings | `animations` | Intro/replay/overall animation switches |
+| Default language | `defaultLanguage` | `"en"` or `"hi"` |
+| Timezone | `timeZone` | Keep `"Asia/Kolkata"` for IST |
 
-For Sites hosting, publish the complete `dist` directory as a static website, using `static.directory: "dist"` in the Sites hosting manifest created during registration. Set guest access so the shared website requires no login. No application build or runtime secrets are needed. Follow the Sites publishing workflow when launching or republishing. No Site has been registered for this local template yet.
+### The normal editing routine
 
-Google Fonts are a visual enhancement; installed serif/system fonts are the offline fallback. Dates, text, guest links, and calendar creation do not need external services. Maps and WhatsApp links require those services to be reachable.
+1. Change the relevant values in `dist/wedding.config.js`.
+2. Save with **Ctrl+S**.
+3. Refresh the invitation in your browser.
+4. If you still see old content, use **Ctrl+F5**.
 
-## Checks
+Config, JavaScript, CSS, and asset changes are picked up after a page refresh. Changes to the preview server itself, `scripts/serve.mjs`, need a server restart.
+
+Keep the property names, braces, commas, and event IDs intact. Text values need quotes. Use `""` for empty optional text and `null` for an unknown date/time. Escape a double quote inside a double-quoted string as `\"`.
+
+For translated fields, edit both versions:
+
+```js
+hosts: {
+  en: "Together with our families",
+  hi: "हमारे परिवारों की ओर से",
+},
+```
+
+An empty Hindi value falls back to English. Guests can switch languages on the website independently of the configured default.
+
+## 3. Set dates and times correctly
+
+Edit each event's `startAt` in the config. Choose the format matching what is confirmed:
+
+| Confirmed information | Example value | Website behavior |
+| --- | --- | --- |
+| No date yet | `null` | Shows “Details coming soon” |
+| Date known; time unknown | `"2027-01-28"` | Shows the date and “Time to be confirmed” |
+| Date and time known | `"2027-01-28T19:00:00+05:30"` | Shows the IST date/time and enables calendar download |
+
+The timed example above means **28 January 2027 at 7 PM IST**. It illustrates the format; it does not confirm your event time.
+
+To add a time, replace the existing date-only value in the same field:
+
+```js
+startAt: "2027-01-28T19:00:00+05:30",
+endAt: null,
+```
+
+- Use 24-hour time: `19:00` is 7 PM; `09:30` is 9:30 AM.
+- Keep `+05:30` for an IST timestamp. A timed value without a timezone offset is rejected.
+- `endAt` is optional. If supplied, it needs a complete timestamp and must be later than a timed `startAt`.
+- Timed events display in the configured timezone, regardless of the guest's device timezone.
+- Date-only entries retain their named day. They do not create a midnight event or a calendar download.
+- Calendar downloads contain the UTC equivalent of the supplied start time. There is no automatic calendar subscription or update to files guests already imported.
+
+### Countdown
+
+A countdown card can appear above the event details, one per event. Choose which in the config:
+
+```js
+countdown: {
+  wedding: true,    // show a countdown to the wedding
+  reception: true,  // show a countdown to the reception
+},
+```
+
+- **Both:** set both to `true`. **One:** set the other to `false`. **None:** set both to `false`, or delete the `countdown` block. The section disappears when no card is left to show.
+- A card needs a `startAt` (date-only or timed). With `startAt: null` there is nothing to count down to, so no card appears.
+- **Timed `startAt`:** counts down to that exact moment. **Date-only `startAt`:** counts down to midnight at the start of that day in your `timeZone` (for `"2027-01-28"` in IST, that is 00:00 IST on 28 January).
+- When the start passes, the card says “The celebrations have begun”. That lasts until `endAt` if you set one, otherwise until the end of that calendar day in `timeZone`. After that the card is hidden.
+- **Guest links:** a guest only sees the countdown for events in their link. A link with `?e=r` shows only the reception countdown, even if the wedding one is enabled.
+- The numbers use the guest's device clock to measure the time remaining, so a device with a wrong clock shows a wrong countdown.
+
+## 4. Add directions and an embedded map
+
+There are **two different URL fields for each event**. Repeat the steps for both venues.
+
+### Directions: `mapsUrl`
+
+1. Open the venue in Google Maps.
+2. Choose **Share → Copy link**.
+3. Paste that link between the quotes in the event's `mapsUrl`.
+
+This enables the **Get directions** button.
+
+### Expandable map: `mapsEmbedUrl`
+
+1. In desktop Google Maps, choose **Share → Embed a map**.
+2. Copy the HTML Google provides.
+3. Locate the part starting with `src="https://www.google.com/maps/embed?..."`.
+4. Copy **only the URL inside those quotes** into `mapsEmbedUrl`.
+
+For example, if Google gives you:
+
+```html
+<iframe src="https://www.google.com/maps/embed?pb=YOUR_MAP_DATA" width="600" height="450"></iframe>
+```
+
+The config entry should contain just:
+
+```js
+mapsEmbedUrl: "https://www.google.com/maps/embed?pb=YOUR_MAP_DATA",
+```
+
+`YOUR_MAP_DATA` represents the complete data from your actual embed URL; the example is not a working map. Preserve the whole real URL, including its query parameters. Keep ordinary `&` characters rather than HTML-encoded `&amp;`.
+
+Pasting the entire `<iframe>` can break the config's JavaScript quoting. The app creates the iframe for you. It accepts HTTPS `www.google.com/maps/embed` URLs for this field.
+
+Save, refresh, and expand **View venue map** on each event card. Check that the two maps and directions buttons lead to the intended venues. Empty fields hide their corresponding controls.
+
+## 5. Configure WhatsApp, the illustration, and music
+
+### WhatsApp replies
+
+Edit `rsvp.whatsappNumber` in the config:
+
+- Enter your country code followed by your phone number, inside quotes.
+- For India, use `91` followed by your 10-digit number.
+- Do not include `+`, spaces, or dashes.
+- Leave it as `""` to hide reply buttons.
+
+This number is visible through the public reply link. The button prepares an editable WhatsApp message with the guest/event information. The guest fills in attendance/headcount and sends it. The website does not send automatically, save replies, or maintain an attendance dashboard.
+
+### Illustration
+
+1. Put your replacement image in [dist/assets](dist/assets).
+2. Set `media.illustrationUrl` to its website-relative path, for example `"assets/our-illustration.webp"`.
+3. Save and refresh.
+
+Use `assets/...`, not a Windows path such as `F:\...` and not `dist/assets/...` in the config. The included image is a fictional couple, not a likeness of the real couple. Its generation details are in [docs/illustration-prompt.md](docs/illustration-prompt.md).
+
+### Music
+
+1. Put your audio file in `dist/assets`, for example `our-song.mp3`.
+2. Update the corresponding config value:
+
+```js
+soundtrackUrl: "assets/our-song.mp3",
+```
+
+3. Save, refresh, and test **Play music**.
+
+The control appears only when a soundtrack is configured. Audio always starts off and requires the guest to press Play. Set `soundtrackUrl: ""` for a silent invitation.
+
+## 6. Preview and customize the animations
+
+Edit this block in `dist/wedding.config.js`:
+
+```js
+animations: {
+  enabled: true,
+  intro: true,
+  introOncePerSession: true,
+},
+```
+
+| What you want | Setting |
+| --- | --- |
+| Replay the passport opening on every refresh while testing | `introOncePerSession: false` |
+| Play it once during the browser tab's session | `introOncePerSession: true` |
+| Skip the opening but keep the page/card reveals | `intro: false` |
+| Disable decorative motion | `enabled: false` |
+
+**To see the opening while testing:** set `introOncePerSession: false`, save, and visit **http://127.0.0.1:4173/**. Remove any `#events`, `#invitation`, or other fragment from the address. Section links deliberately bypass the intro, even when replay is enabled.
+
+Before sharing with guests, restore `introOncePerSession: true` if you want repeat visits in that tab to skip the intro. Session storage contains only a seen flag, not guest names. If storage is unavailable, the site remains usable and the intro can play again.
+
+Guests can click **Skip animation** or press **Escape**. System reduced-motion preferences bypass the opening and disable decorative animation. Browsers without native dialog support go directly to the invitation. The opening waits up to 0.6 seconds for the web fonts so text does not change shape mid-animation, and long names shrink to fit the small passport page.
+
+## 7. Create invitations for guests
+
+### Where
+
+Open [the invitation studio](http://127.0.0.1:4173/create.html). Use port 4174 instead if that is where your server is running.
+
+### How
+
+1. Enter the guest or family name. Hindi names, apostrophes, and hyphens work. Leave it blank for a general invitation.
+2. Select **Wedding Ceremony**, **Reception**, or both.
+3. Select the invitation's starting language.
+4. Check **Website address**. For local testing, keep the local invitation address. After publishing, enter your public invitation homepage URL, not the studio's `/create.html` URL.
+5. Click **Create invitation link**.
+6. Use **Open invitation** to verify the guest's name and selected events.
+7. Click **Copy link** and send it personally when the website is online.
+
+**A `127.0.0.1` or `localhost` link works only on your computer. It will not open your invitation on a guest's phone.** Publish first and generate links using the public website address before sending them to guests.
+
+The generator does not save a guest list. Names and selections travel in the URL. Example URL shapes:
+
+```text
+/?g=The+Sharma+Family
+/?g=The+Sharma+Family&e=r
+/?g=The+Sharma+Family&e=w&l=hi
+```
+
+The link format is deliberately short:
+
+| Parameter | Meaning | Left out when |
+| --- | --- | --- |
+| `g` | Guest or family name | The name is blank |
+| `e` | Celebrations: `w` = wedding, `r` = reception (`wr` = both) | Every celebration is invited |
+| `l` | Language, `en` or `hi` | It equals your `defaultLanguage` |
+
+Without an `e` parameter, both configured events appear. Unknown letters in `e` are ignored; if none are recognised, the page shows the same “doesn't match an event” message as a bad legacy `events` value. **Older links keep working:** the previous long names `guest`, `events` (`wedding`, `reception`) and `lang` are still understood, for example `/?guest=The+Sharma+Family&events=wedding&lang=en`. If both forms are present, the short name wins. For the old `events` form, a selection with no recognised event shows a helpful message. These links tailor the invitation; anyone can edit or forward them. They do not enforce private access.
+
+Existing guest links continue to use the latest website details after you update the config and republish. Keep the `wedding` and `reception` IDs unchanged so those links keep working.
+
+## Sending invites on WhatsApp
+
+The studio can also write the message you send with the link.
+
+1. Create the link as above (steps 1 to 5).
+2. Under the link you will see **Invite message**, already written in the language you chose. It names the guest, lists only the celebrations they are invited to with their dates, and puts the link alone on its own line so WhatsApp can build a preview from it. The studio also shows how many characters the link has.
+3. Edit the message if you like. While you have not edited it, it updates when you change the guest, celebrations, language, or website address. Once you edit it, it stays as you wrote it until you press **Reset message**.
+4. Optionally enter the **Guest's WhatsApp number** with the country code (spaces, `+`, `-` and brackets are fine). With a number, **Send on WhatsApp** opens that chat; without one, WhatsApp asks you to choose a chat. An invalid number is ignored and the studio says so.
+5. Press **Send on WhatsApp**, or **Copy message** to paste it yourself.
+
+Notes:
+
+- **Emoji:** the message uses only simple, long-supported emoji (💌 💍 🥂 👇 🙏) so older phones and WhatsApp Web show them correctly. If you add your own, avoid heart emoji such as ❤️ and combined emoji, which some WhatsApp versions garble.
+- **Test first:** send the message to yourself before sending it to guests, and check it on both a phone and WhatsApp Web.
+- **Link preview card:** the preview card (picture and title under the link) needs Open Graph tags in `dist/index.html` and your final public website address. That is not set up yet, so for now WhatsApp shows only the link.
+
+## 8. Check your changes and troubleshoot
+
+### Commands to run from the project terminal
+
+Check the config's JavaScript syntax:
+
+```powershell
+node --check dist/wedding.config.js
+```
+
+No output with a successful exit means the syntax is valid. This check catches broken quotes/commas; it does not verify that a venue or map is correct.
+
+Run the project's automated checks:
 
 ```powershell
 npm.cmd test
 ```
 
-The dependency-free checks cover event selection, safe rendering and URLs, Hindi guest names, IST and UTC conversion, iCalendar escaping/UTF-8 line folding, config-driven updates, missing optional values, and the local server's public-file boundary.
+The tests cover event selection, safe rendering/URLs, Hindi and Unicode names, date-only and IST date handling, calendars, the countdown (including daylight-saving zones), compact and legacy invitation links, the WhatsApp invite message and share link, local-address detection, config-driven output, animation policy and opening lifecycle (motion), and the preview server. Behavior tests use their own example details, so they do not confirm the real names, addresses, map destinations, or music files you entered.
+
+If a development sandbox blocks the test server's loopback connection with `EACCES`, run this command in your regular project terminal or allow the test process loopback access.
+
+### Common issues
+
+| Symptom | What to do |
+| --- | --- |
+| `npm.ps1 cannot be loaded` | Use `npm.cmd`, as shown above. No PowerShell policy change is needed. |
+| `EADDRINUSE` on port 4173 | Use the running preview, stop it in its original terminal, or start on port 4174. |
+| Browser says the site cannot be reached | Check that the server terminal is still running and the browser port matches it. |
+| Changes are not showing | Save the file, refresh, and try Ctrl+F5. Verify you edited this project's config. |
+| “We couldn't load the invitation” | Run `node --check dist/wedding.config.js`; fix syntax errors. Full iframe HTML and missing commas are common causes. |
+| Opening animation does not replay | Set `introOncePerSession: false`, remove the URL's `#...` fragment, and check the animation/reduced-motion settings. |
+| Calendar button is missing | Supply a full valid `startAt` timestamp including the timezone offset. Date-only entries intentionally have no calendar download. |
+| Map or directions button is missing | Check the correct event's URL field. Empty or invalid values hide the control. |
+| Music button is missing or playback fails | Check `soundtrackUrl`, the actual filename, and the file under `dist/assets`. Then press Play. |
+| WhatsApp button is missing | Check that the number is a quoted string of digits with country code. |
+| Guest cannot open a link you sent | Replace the local address with your published website URL and generate the link again. |
+
+For field-level diagnostics, open your browser's developer tools with **F12 → Console** and look for **Wedding Passport configuration**. Fonts, embedded maps, and WhatsApp use external services; those need to be reachable. The website has system-font fallbacks if Google Fonts is unavailable.
+
+## 9. Know which source file does what
+
+Routine invitation content belongs in the config. Use this map when you want to change the site's behavior or design:
+
+| File or folder | Responsibility |
+| --- | --- |
+| [dist/wedding.config.js](dist/wedding.config.js) | Names, dates, venues, URLs, messages, media, and animation settings |
+| [dist/assets](dist/assets) | Illustration, replacement images, and optional audio |
+| [dist/view.js](dist/view.js) | Invitation markup, opening markup, and built-in English/Hindi interface labels |
+| [dist/styles.css](dist/styles.css) | Main colors, fonts, layout, event cards, and responsive styling |
+| [dist/motion.css](dist/motion.css) | Passport animation, light sweeps, and page/card reveal styling |
+| [dist/motion.js](dist/motion.js) | Intro/session behavior, Skip/Escape cleanup, and scroll reveal setup |
+| [dist/app.js](dist/app.js) | Main-page actions: language switching, music, calendar downloads, and the one-second countdown ticker |
+| [dist/core.js](dist/core.js) | Shared date, countdown, link, invite-message, URL-validation, calendar, local-address (`isLocalHost`), and localization helpers |
+| [dist/create.html](dist/create.html) and [dist/create.js](dist/create.js) | Personalized guest-link and WhatsApp invite-message generator |
+| [dist/index.html](dist/index.html) | Main HTML entry point, stylesheet references, and static page metadata |
+| [scripts/serve.mjs](scripts/serve.mjs) | Local preview server and its port |
+| [package.json](package.json) | `dev` and `test` commands |
+| [tests](tests) | Automated behavior checks |
+| [docs](docs) | Implementation notes, progress, and illustration prompt |
+
+**`dist` is the authored website source in this project. Do not delete it as disposable build output.** There is currently no `npm run build` step.
+
+## 10. Make the website available online
+
+The local preview does not publish the site. No hosting project has been registered for this invitation yet.
+
+When ready:
+
+1. Confirm both events' names, dates/times, venue addresses, and map destinations in the config.
+2. Add your reply number and soundtrack if wanted. Empty optional values can remain empty.
+3. Check ceremony-only, reception-only, and combined links in English and Hindi. Try both Skip and the complete opening sequence.
+4. Run the checks above.
+5. Ask the assistant: **“Publish this invitation with Sites and make it accessible to guests without a login.”** The complete `dist` directory is the static website to deploy; a public deployment URL is required before guests can access it.
+6. Open the online `/create.html` page, or enter that public invitation homepage URL in your local generator. Create and verify the links you will send.
+
+After changing the config or assets later, **republish the updated site**. Saving a local file changes only your local copy until it is published again.
+
+### Public website versus open-source repository
+
+Publishing the invitation website gives guests a URL. Publishing an open-source repository shares its source files and Git history. These are separate actions.
+
+Your live config currently contains personal event details. Before an open-source release, prepare example content and a way to keep personal configuration out of the public template and its history. The broader event model, template setup, and release documentation are planned next; no repository has been published by this workflow.
+
+The current app supports **wedding and reception**. Adding arbitrary event IDs or other celebration types needs the planned code changes; changing the config alone does not enable them.
+
+## Everyday checklist
+
+1. Open this project in VS Code.
+2. Start `npm.cmd run dev` if a preview is not already running.
+3. Edit `dist/wedding.config.js`.
+4. Save and refresh the invitation.
+5. Check the affected events and both languages.
+6. Use `/create.html` to create or verify a guest link.
+7. Republish when you want local changes to reach guests online.

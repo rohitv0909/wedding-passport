@@ -1,4 +1,4 @@
-import { escapeHtml as h, localized, normalizeGuest, formatEventDate, selectEvents, safeUrl, whatsappUrl } from './core.js';
+import { escapeHtml as h, localized, formatEventDate, selectEvents, safeUrl, whatsappUrl, countdownItems, guestFromParams, languageFromParams } from './core.js';
 
 export const copy = {
   en: {
@@ -11,12 +11,18 @@ export const copy = {
     onlyOne: 'One beautiful celebration, with you.', weddingTag: 'THE BEGINNING', receptionTag: 'THE CELEBRATION',
     weddingNote: 'For the vows, the happy tears, and a lifetime of together.',
     receptionNote: 'For the warm wishes, the laughter, and a wonderful evening.',
-    date: 'DATE & TIME', venue: 'THE VENUE', dress: 'DRESS CODE', soon: 'Details coming soon',
+    date: 'DATE & TIME', venue: 'THE VENUE', dress: 'DRESS CODE', soon: 'Details coming soon', timeSoon: 'Time to be confirmed',
     addressSoon: 'The address will be shared here soon.', directions: 'Get directions', calendar: 'Add to calendar',
     reply: 'Reply on WhatsApp', map: 'View venue map', mapTitle: 'Venue map', stamp: 'WITH LOVE',
     footer: 'Our greatest adventure begins with you.', footerSmall: 'Made for moments that matter.',
     invalid: 'This invitation link doesn’t match an event. Please ask the hosts for a fresh link.',
     musicPlay: 'Play music', musicPause: 'Pause music', skip: 'Skip to event details',
+    openingTitle: 'Your invitation awaits', openingKicker: 'A BEAUTIFUL CHAPTER IS ABOUT TO BEGIN',
+    openingFor: 'Especially for', openingCover: 'PASSPORT', openingEdition: 'TO A BEAUTIFUL CELEBRATION',
+    openingSkip: 'Skip animation', openingHint: 'Some journeys are meant to be shared.',
+    countdownEyebrow: 'COUNTING DOWN', countdownTitle: 'Until we celebrate together', countdownLabel: 'Countdown',
+    unitDays: 'Days', unitHours: 'Hours', unitMinutes: 'Minutes', unitSeconds: 'Seconds',
+    countdownLive: 'The celebrations have begun', countdownDay: '1 day to go', countdownDays: '{n} days to go', countdownSoon: 'Less than a day to go',
     error: 'We couldn’t load the invitation. Please contact the hosts or try refreshing.',
     makerTitle: 'A passport, just for them.', makerIntro: 'Choose a guest and their celebrations. Create a link you can send personally.',
     makerLabel: 'INVITATION STUDIO', guestLabel: 'Guest or family name', guestPlaceholder: 'e.g. The Sharma Family',
@@ -27,6 +33,12 @@ export const copy = {
     copyLink: 'Copy link', copied: 'Copied', copyFailed: 'Select and copy the link above.', preview: 'Open invitation',
     selectError: 'Choose at least one celebration.', localNote: 'Local preview link — use your published website address before sending to guests.',
     noStorage: 'Names stay in the link. This page does not save a guest list.', back: 'View invitation',
+    messageLabel: 'Invite message', messageHint: 'Edit freely. It changes again if you change the guest, celebrations, language, or address, unless you have edited it.',
+    resetMessage: 'Reset message', copyMessage: 'Copy message', sendWhatsApp: 'Send on WhatsApp',
+    phoneLabel: 'Guest’s WhatsApp number', phoneHint: 'Optional. Include the country code, e.g. 919876543210. Leave blank to choose the chat in WhatsApp.',
+    phoneInvalid: 'That does not look like a phone number (7–15 digits with country code). WhatsApp will open without a number.',
+    phoneCountry: 'Add the country code, e.g. +91', baseInvalid: 'Enter an http or https website address.',
+    charCount: '{n} characters', messageReset: 'Message reset.',
   },
   hi: {
     brand: 'हमेशा के साथ का पासपोर्ट', invitation: 'निमंत्रण', celebrations: 'समारोह',
@@ -38,12 +50,18 @@ export const copy = {
     onlyOne: 'आपके साथ एक खूबसूरत समारोह।', weddingTag: 'नई शुरुआत', receptionTag: 'खुशियों का समारोह',
     weddingNote: 'वचनों, खुशियों और जीवन भर के साथ का उत्सव।',
     receptionNote: 'शुभकामनाओं, हँसी और एक यादगार शाम का उत्सव।',
-    date: 'तिथि और समय', venue: 'समारोह स्थल', dress: 'परिधान', soon: 'विवरण जल्द साझा करेंगे',
+    date: 'तिथि और समय', venue: 'समारोह स्थल', dress: 'परिधान', soon: 'विवरण जल्द साझा करेंगे', timeSoon: 'समय जल्द साझा करेंगे',
     addressSoon: 'पूरा पता जल्द यहाँ साझा किया जाएगा।', directions: 'रास्ता देखें', calendar: 'कैलेंडर में जोड़ें',
     reply: 'WhatsApp पर उत्तर दें', map: 'स्थल का मानचित्र देखें', mapTitle: 'समारोह स्थल का मानचित्र', stamp: 'सप्रेम',
     footer: 'आपके साथ शुरू होगा हमारा सबसे खूबसूरत सफ़र।', footerSmall: 'खास पलों के लिए, प्यार से।',
     invalid: 'यह निमंत्रण लिंक किसी समारोह से मेल नहीं खाता। कृपया मेज़बान से नया लिंक माँगें।',
     musicPlay: 'संगीत चलाएं', musicPause: 'संगीत रोकें', skip: 'समारोह का विवरण देखें',
+    openingTitle: 'आपका निमंत्रण तैयार है', openingKicker: 'एक खूबसूरत अध्याय की शुरुआत',
+    openingFor: 'खास आपके लिए', openingCover: 'पासपोर्ट', openingEdition: 'एक खूबसूरत समारोह के नाम',
+    openingSkip: 'एनिमेशन छोड़ें', openingHint: 'कुछ सफ़र अपनों के साथ ही खूबसूरत होते हैं।',
+    countdownEyebrow: 'उलटी गिनती', countdownTitle: 'साथ जश्न मनाने में बाकी समय', countdownLabel: 'उलटी गिनती',
+    unitDays: 'दिन', unitHours: 'घंटे', unitMinutes: 'मिनट', unitSeconds: 'सेकंड',
+    countdownLive: 'समारोह शुरू हो चुके हैं', countdownDay: 'अब 1 दिन बाकी', countdownDays: 'अब {n} दिन बाकी', countdownSoon: 'एक दिन से भी कम समय बाकी',
     error: 'निमंत्रण लोड नहीं हो सका। कृपया मेज़बान से संपर्क करें या पेज रीफ़्रेश करें।',
     makerTitle: 'उनके नाम, एक खास पासपोर्ट।', makerIntro: 'अतिथि और उनके समारोह चुनें। फिर एक व्यक्तिगत निमंत्रण लिंक बनाएं।',
     makerLabel: 'निमंत्रण स्टूडियो', guestLabel: 'अतिथि या परिवार का नाम', guestPlaceholder: 'जैसे: शर्मा परिवार',
@@ -54,11 +72,17 @@ export const copy = {
     copyLink: 'लिंक कॉपी करें', copied: 'कॉपी हो गया', copyFailed: 'ऊपर दिया लिंक चुनकर कॉपी करें।', preview: 'निमंत्रण खोलें',
     selectError: 'कम से कम एक समारोह चुनें।', localNote: 'यह स्थानीय प्रीव्यू लिंक है। अतिथियों को भेजने से पहले प्रकाशित वेबसाइट का पता इस्तेमाल करें।',
     noStorage: 'नाम सिर्फ़ लिंक में रहते हैं। यह पेज अतिथि सूची नहीं सहेजता।', back: 'निमंत्रण देखें',
+    messageLabel: 'निमंत्रण संदेश', messageHint: 'इसे बदल सकते हैं। अतिथि, समारोह, भाषा या पता बदलने पर यह फिर बदलेगा, जब तक आपने इसे खुद न बदला हो।',
+    resetMessage: 'संदेश फिर से बनाएं', copyMessage: 'संदेश कॉपी करें', sendWhatsApp: 'WhatsApp पर भेजें',
+    phoneLabel: 'अतिथि का WhatsApp नंबर', phoneHint: 'वैकल्पिक। देश कोड के साथ लिखें, जैसे 919876543210। खाली छोड़ने पर WhatsApp में चैट चुनें।',
+    phoneInvalid: 'यह फ़ोन नंबर जैसा नहीं लगता (देश कोड सहित 7–15 अंक)। WhatsApp बिना नंबर के खुलेगा।',
+    phoneCountry: 'देश कोड जोड़ें, जैसे +91', baseInvalid: 'http या https वेबसाइट पता लिखें।',
+    charCount: '{n} अक्षर', messageReset: 'संदेश फिर से बनाया गया।',
   },
 };
 
 export function languageFor(config, params) {
-  return (params.get('lang') || config.defaultLanguage) === 'hi' ? 'hi' : 'en';
+  return languageFromParams(params, config.defaultLanguage);
 }
 
 export function icon(type) {
@@ -75,6 +99,29 @@ export function monogram(config, lang) {
   return [config.couple?.partner1, config.couple?.partner2].map(name => Array.from(localized(name, lang))[0] || '').join(' & ');
 }
 
+export function renderOpening(config, params) {
+  const lang = languageFor(config, params), t = copy[lang];
+  const guest = guestFromParams(params) || t.generic;
+  const first = localized(config.couple?.partner1, lang), second = localized(config.couple?.partner2, lang);
+  const image = safeUrl(config.media?.illustrationUrl, 'media');
+  return `<button class="opening-skip" type="button" data-skip-intro autofocus>${h(t.openingSkip)}</button>
+    <div class="opening-content">
+      <p class="opening-kicker">${h(t.openingKicker)}</p>
+      <h2 id="opening-title" class="sr-only">${h(t.openingTitle)}</h2>
+      <p id="opening-description" class="opening-dedication">${h(t.openingFor)} <span>${h(guest)}</span></p>
+      <div class="opening-stage" aria-hidden="true">
+        <div class="opening-book">
+          <div class="opening-paper">
+            ${image ? `<img class="opening-paper-art" src="${h(image)}" alt="" width="1536" height="1024">` : ''}
+            <div class="opening-paper-content"><p class="opening-paper-label">${h(t.invited)}</p><p class="opening-paper-names"><span>${h(first)}</span><em>&</em><span>${h(second)}</span></p><span class="opening-paper-star">✦</span><p class="opening-paper-message">${h(localized(config.invitation?.message, lang))}</p></div>
+          </div>
+          <div class="opening-cover"><div class="opening-cover-front"><span class="opening-cover-label">${h(t.openingCover)}</span><span class="opening-cover-monogram">${h(monogram(config, lang))}</span><span class="opening-cover-star">✦</span><span class="opening-cover-edition">${h(t.openingEdition)}</span></div><div class="opening-cover-back"></div></div>
+        </div>
+      </div>
+      <p class="opening-hint">${h(t.openingHint)}</p>
+    </div>`;
+}
+
 function eventCard(event, config, lang, guest) {
   const t = copy[lang], venue = event.venue || {};
   const date = formatEventDate(event.startAt, config.timeZone, lang);
@@ -89,23 +136,51 @@ function eventCard(event, config, lang, guest) {
     <p class="event-note">${h(wedding ? t.weddingNote : t.receptionNote)}</p>
     <div class="ticket-divider" aria-hidden="true"></div>
     <div class="event-information">
-      <div class="information-row">${icon('calendar')}<div><p class="field-label">${h(t.date)}</p><p class="field-value">${date ? h(date.date) : h(t.soon)}</p>${date ? `<p class="field-detail">${h(date.time)} <span class="timezone">${h(date.zone)}</span></p>` : ''}</div></div>
+      <div class="information-row">${icon('calendar')}<div><p class="field-label">${h(t.date)}</p><p class="field-value">${date ? h(date.date) : h(t.soon)}</p>${date ? `<p class="field-detail">${date.time ? `${h(date.time)} <span class="timezone">${h(date.zone)}</span>` : h(t.timeSoon)}</p>` : ''}</div></div>
       <div class="information-row">${icon('pin')}<div><p class="field-label">${h(t.venue)}</p><p class="field-value">${h(localized(venue.name, lang) || t.soon)}</p><p class="field-detail">${h(localized(venue.address, lang) || t.addressSoon)}</p></div></div>
       ${dress ? `<div class="dress-code"><span class="field-label">${h(t.dress)}</span><span>${h(dress)}</span></div>` : ''}
     </div>
     <div class="event-actions">
       ${mapUrl ? `<a class="button button-dark" href="${h(mapUrl)}" target="_blank" rel="noopener noreferrer">${icon('pin')}${h(t.directions)}</a>` : ''}
-      ${date ? `<button class="button button-outline" type="button" data-calendar="${h(event.id)}">${icon('calendar')}${h(t.calendar)}</button>` : ''}
+      ${date?.time ? `<button class="button button-outline" type="button" data-calendar="${h(event.id)}">${icon('calendar')}${h(t.calendar)}</button>` : ''}
       ${reply ? `<a class="reply-link" href="${h(reply)}" target="_blank" rel="noopener noreferrer">${h(t.reply)}</a>` : ''}
     </div>
-    ${embed ? `<details class="venue-map"><summary>${h(t.map)}</summary><iframe class="map-frame" src="${h(embed)}" title="${h(`${title} — ${t.mapTitle}`)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe></details>` : ''}
+    ${embed ? `<details class="venue-map"><summary>${h(t.map)}</summary><iframe class="map-frame" src="${h(embed)}" title="${h(`${title} — ${t.mapTitle}`)}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></details>` : ''}
     <div class="ticket-bottom"><span>✦</span><span>${h(t.stamp)}</span><span>✦</span></div>
   </article>`;
 }
 
-export function renderInvitation(config, params) {
+// Screen-reader summary for a countdown card; coarse on purpose so it changes at most once a minute.
+export function countdownSummary(parts, lang) {
+  const t = copy[lang];
+  if (parts.days === 1) return t.countdownDay;
+  if (parts.days > 1) return t.countdownDays.replace('{n}', parts.days);
+  return t.countdownSoon;
+}
+
+function countdownCard(item, lang) {
+  const t = copy[lang], live = item.state === 'live', { parts } = item;
+  const pad = value => String(value).padStart(2, '0');
+  const units = [['days', t.unitDays, parts.days], ['hours', t.unitHours, pad(parts.hours)], ['minutes', t.unitMinutes, pad(parts.minutes)], ['seconds', t.unitSeconds, pad(parts.seconds)]];
+  return `<article class="countdown-card" data-countdown data-event="${h(item.event.id)}" data-state="${item.state}" data-countdown-target="${item.target.toISOString()}" data-countdown-end="${item.end.toISOString()}" aria-labelledby="countdown-${h(item.event.id)}-title">
+      <h3 id="countdown-${h(item.event.id)}-title">${h(localized(item.event.title, lang))}</h3>
+      <p class="sr-only" data-countdown-summary>${live ? h(t.countdownLive) : h(countdownSummary(parts, lang))}</p>
+      <div class="countdown-units" aria-hidden="true" ${live ? 'hidden' : ''}>${units.map(([unit, label, value]) => `<div class="countdown-unit"><span class="countdown-number" data-unit="${unit}">${value}</span><span class="countdown-label">${h(label)}</span></div>`).join('')}</div>
+      <p class="countdown-live" ${live ? '' : 'hidden'}>${h(t.countdownLive)}</p>
+    </article>`;
+}
+
+function renderCountdown(config, params, lang, now) {
+  const items = countdownItems(config, params, now), t = copy[lang];
+  if (!items.length) return '';
+  return `<section class="countdown-section" id="countdown" aria-labelledby="countdown-heading"><div class="section-heading"><p class="eyebrow">${h(t.countdownEyebrow)}</p><h2 id="countdown-heading">${h(t.countdownTitle)}</h2></div>
+      <div class="countdown-grid" role="timer" aria-label="${h(t.countdownLabel)}">${items.map(item => countdownCard(item, lang)).join('')}</div>
+    </section>`;
+}
+
+export function renderInvitation(config, params, now = new Date()) {
   const lang = languageFor(config, params), t = copy[lang];
-  const guest = normalizeGuest(params.get('guest'));
+  const guest = guestFromParams(params);
   const partner1 = localized(config.couple?.partner1, lang), partner2 = localized(config.couple?.partner2, lang);
   const events = selectEvents(config.events, params);
   const image = safeUrl(config.media?.illustrationUrl, 'media');
@@ -129,12 +204,13 @@ export function renderInvitation(config, params) {
       <div class="hero-visual"><div class="art-frame">${image ? `<img class="wedding-art" src="${h(image)}" alt="${lang === 'hi' ? 'फूलों के मंडप के नीचे एक काल्पनिक नवविवाहित जोड़े का चित्रण' : 'Illustration of a fictional wedding couple beneath a floral mandap'}" width="1536" height="1024" fetchpriority="high">` : `<div class="art-fallback">${h(monogram(config, lang))}<span>✦</span></div>`}</div><div class="invited-stamp"><span>✦</span><span>${h(t.invited)}</span><span>✦</span></div><p class="art-caption">${h(t.scroll)}</p></div>
     </section>
     <div class="chapter-ribbon" aria-hidden="true"><span>✦</span><span>${h(partner1)} & ${h(partner2)}</span><span>✦</span><span>${h(t.journey)}</span><span>✦</span></div>
+    ${renderCountdown(config, params, lang, now)}
     <section class="events-section" id="events" aria-labelledby="events-heading"><div class="section-heading"><p class="eyebrow">${h(t.chapter)}</p><h2 id="events-heading">${t.section}</h2><p>${h(events.length === 1 ? t.onlyOne : t.sectionNote)}</p></div>
       <div class="events-grid ${events.length === 1 ? 'single-event' : ''}">${events.length ? events.map(event => eventCard(event, config, lang, guest)).join('') : `<p class="empty-invitation" role="status">${h(t.invalid)}</p>`}</div>
     </section>
   </main>
   <footer class="site-footer"><div class="footer-mark" aria-hidden="true">✦</div><p class="footer-names">${h(partner1)} <em>&</em> ${h(partner2)}</p><p>${h(t.footer)}</p><div class="footer-rule"></div><small>${h(t.footerSmall)}</small></footer>
-  ${soundtrack ? `<button class="music-control" type="button" data-music aria-pressed="false">${icon('music')}<span>${h(t.musicPlay)}</span></button>` : ''}
+  ${soundtrack ? `<button class="music-control" type="button" data-music>${icon('music')}<span>${h(t.musicPlay)}</span></button>` : ''}
   <div class="mobile-shortcut"><a href="#events">${icon('calendar')}${h(t.details)}</a></div>
   <p id="feedback" class="sr-only" role="status" aria-live="polite"></p>`;
 }
