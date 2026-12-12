@@ -11,15 +11,14 @@ export const copy = {
     invalidTitle: 'Invitation unavailable', viewWedding: 'View wedding', viewReception: 'View reception',
     shortDirections: 'Directions', directionsFor: 'Directions for {event}',
     artAlt: 'Illustrated couple beneath a floral mandap',
-    countdownToday: 'Today', unitDay: 'day', unitHour: 'hour', unitMinute: 'minute',
     invalid: 'This invitation link doesn’t match an event. Please ask the hosts for a fresh link.',
     musicPlay: 'Play music', musicPause: 'Pause music', skip: 'Skip to event details',
     openingTitle: 'Your invitation awaits',
     openingFor: 'Especially for', openingCover: 'PASSPORT', openingEdition: 'TO A BEAUTIFUL CELEBRATION',
     openingSkip: 'Skip animation',
-    countdownLabel: 'Countdown',
-    unitDays: 'days', unitHours: 'hours', unitMinutes: 'minutes',
-    countdownLive: 'The celebration has begun', countdownDay: '1 day to go', countdownDays: '{n} days to go', countdownSoon: 'Less than a minute to go',
+    countdownLabel: 'Countdown', countdownToDate: 'Countdown to the date', countdownToStart: 'Countdown to the celebration',
+    countdownToday: 'Today', countdownLive: 'The celebration has begun',
+    countdownUnits: { days: 'Days', hours: 'Hours', minutes: 'Minutes', seconds: 'Seconds' },
     error: 'We couldn’t load the invitation. Please contact the hosts or try refreshing.',
   },
   hi: {
@@ -32,15 +31,14 @@ export const copy = {
     invalidTitle: 'निमंत्रण उपलब्ध नहीं है', viewWedding: 'विवाह का विवरण', viewReception: 'स्वागत का विवरण',
     shortDirections: 'रास्ता', directionsFor: '{event} का रास्ता',
     artAlt: 'फूलों से सजे मंडप के नीचे नवविवाहित जोड़े का चित्रण',
-    countdownToday: 'आज', unitDay: 'दिन', unitHour: 'घंटा', unitMinute: 'मिनट',
     invalid: 'यह निमंत्रण लिंक किसी समारोह से मेल नहीं खाता। कृपया मेज़बान से नया लिंक माँगें।',
     musicPlay: 'संगीत चलाएं', musicPause: 'संगीत रोकें', skip: 'समारोह का विवरण देखें',
     openingTitle: 'आपका निमंत्रण तैयार है',
     openingFor: 'खास आपके लिए', openingCover: 'पासपोर्ट', openingEdition: 'एक खूबसूरत समारोह के नाम',
     openingSkip: 'एनिमेशन छोड़ें',
-    countdownLabel: 'उलटी गिनती',
-    unitDays: 'दिन', unitHours: 'घंटे', unitMinutes: 'मिनट',
-    countdownLive: 'समारोह शुरू हो चुका है', countdownDay: 'अब 1 दिन बाकी', countdownDays: 'अब {n} दिन बाकी', countdownSoon: 'एक मिनट से भी कम समय बाकी',
+    countdownLabel: 'उलटी गिनती', countdownToDate: 'समारोह की तारीख तक', countdownToStart: 'समारोह शुरू होने तक',
+    countdownToday: 'आज', countdownLive: 'समारोह शुरू हो चुका है',
+    countdownUnits: { days: 'दिन', hours: 'घंटे', minutes: 'मिनट', seconds: 'सेकंड' },
     error: 'निमंत्रण लोड नहीं हो सका। कृपया मेज़बान से संपर्क करें या पेज रीफ़्रेश करें।',
   },
 };
@@ -119,34 +117,48 @@ function eventCard(event, config, lang, guest, countdown, single) {
   const dress = localized(event.dressCode, lang);
   const heading = single ? 'h2' : 'h3';
   return `<article class="event-card ${wedding ? 'ceremony-card' : 'reception-card'}" id="${h(event.id)}" aria-labelledby="${h(event.id)}-title" tabindex="-1">
-    <div class="card-heading"><div class="event-symbol">${icon(wedding ? 'heart' : 'music')}</div><${heading} id="${h(event.id)}-title">${h(title)}</${heading}></div>
-    <div class="ticket-divider" aria-hidden="true"></div>
-    <div class="event-information">
-      <div class="information-row">${icon('calendar')}<div><p class="field-label">${h(t.date)}</p><p class="field-value">${date ? h(date.date) : h(t.soon)}</p>${date ? `<p class="field-detail">${dateDetail(date, t)}</p>` : ''}</div></div>
-      <div class="information-row">${icon('pin')}<div><p class="field-label">${h(t.venue)}</p><p class="field-value">${h(localized(venue.name, lang) || t.soon)}</p><p class="field-detail">${h(localized(venue.address, lang) || localized(venue.city, lang) || t.addressSoon)}</p></div></div>
-      ${dress ? `<div class="dress-code"><span class="field-label">${h(t.dress)}</span><span>${h(dress)}</span></div>` : ''}
+    <div class="card-details">
+      <div class="card-details-content">
+        <div class="card-heading"><div class="event-symbol">${icon(wedding ? 'heart' : 'music')}</div><${heading} id="${h(event.id)}-title">${h(title)}</${heading}></div>
+        <div class="ticket-divider" aria-hidden="true"></div>
+        <div class="event-information">
+          <div class="information-row">${icon('calendar')}<div><p class="field-label">${h(t.date)}</p><p class="field-value">${date ? h(date.date) : h(t.soon)}</p>${date ? `<p class="field-detail">${dateDetail(date, t)}</p>` : ''}</div></div>
+          <div class="information-row">${icon('pin')}<div><p class="field-label">${h(t.venue)}</p><p class="field-value">${h(localized(venue.name, lang) || t.soon)}</p><p class="field-detail">${h(localized(venue.address, lang) || localized(venue.city, lang) || t.addressSoon)}</p></div></div>
+          ${dress ? `<div class="dress-code"><span class="field-label">${h(t.dress)}</span><span>${h(dress)}</span></div>` : ''}
+        </div>
+      </div>
     </div>
     ${mapUrl || date?.time || reply ? `<div class="event-actions">
-      ${mapLink(mapUrl, t.directions, 'button button-dark')}
-      ${date?.time ? `<button class="button button-outline" type="button" data-calendar="${h(event.id)}">${icon('calendar')}${h(t.calendar)}</button>` : ''}
+      ${mapUrl || date?.time ? `<div class="event-buttons">
+        ${mapLink(mapUrl, t.directions, 'button button-dark')}
+        ${date?.time ? `<button class="button button-outline" type="button" data-calendar="${h(event.id)}">${icon('calendar')}${h(t.calendar)}</button>` : ''}
+      </div>` : ''}
       ${reply ? `<a class="reply-link" href="${h(reply)}" target="_blank" rel="noopener noreferrer">${h(t.reply)}</a>` : ''}
     </div>` : ''}
-    ${countdown ? `<p class="event-countdown" role="timer" aria-label="${h(t.countdownLabel)}" data-countdown="${h(event.id)}">${h(countdownText(countdown, lang))}</p>` : ''}
+    ${countdown ? renderCountdown(countdown, title, lang) : ''}
     ${embed ? `<details class="venue-map"><summary>${h(t.map)}</summary><iframe class="map-frame" src="${h(embed)}" title="${h(title + ' · ' + t.mapTitle)}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></details>` : ''}
     <div class="ticket-bottom" aria-hidden="true"><span>✦</span><span>${h(t.stamp)}</span><span>✦</span></div>
   </article>`;
 }
 
-export function countdownText({ state, precision, parts }, lang) {
+export function countdownStatus(state, lang) {
   const t = copy[lang];
   if (state === 'today') return t.countdownToday + ' · ' + t.timeSoon;
-  if (state === 'live') return t.countdownLive;
-  if (precision === 'day') return parts.days === 1 ? t.countdownDay : t.countdownDays.replace('{n}', parts.days);
-  const units = [];
-  if (parts.days) units.push(parts.days + ' ' + (parts.days === 1 ? t.unitDay : t.unitDays));
-  if (parts.days || parts.hours) units.push(parts.hours + ' ' + (parts.hours === 1 ? t.unitHour : t.unitHours));
-  if (parts.days || parts.hours || parts.minutes) units.push(parts.minutes + ' ' + (parts.minutes === 1 ? t.unitMinute : t.unitMinutes));
-  return units.join(' · ') || t.countdownSoon;
+  return state === 'live' ? t.countdownLive : '';
+}
+
+export const countdownNumber = (unit, value) => String(value).padStart(unit === 'days' ? 1 : 2, '0');
+
+function renderCountdown({ state, precision, parts, target, end }, title, lang) {
+  const t = copy[lang];
+  const upcoming = state === 'upcoming';
+  return `<div class="event-countdown" role="timer" aria-label="${h(`${title} · ${t.countdownLabel}`)}" data-countdown data-target="${h(target.getTime())}" data-end="${h(end.getTime())}" data-precision="${h(precision)}">
+    <div class="countdown-running"${upcoming ? '' : ' hidden'}>
+      <p class="countdown-heading">${h(precision === 'day' ? t.countdownToDate : t.countdownToStart)}</p>
+      <div class="countdown-units">${Object.entries(parts).map(([unit, value]) => `<div class="countdown-unit"><span class="countdown-value" data-unit="${h(unit)}">${h(countdownNumber(unit, value))}</span> <span class="countdown-label">${h(t.countdownUnits[unit])}</span></div>`).join('')}</div>
+    </div>
+    <p class="countdown-status"${upcoming ? ' hidden' : ''}>${h(countdownStatus(state, lang))}</p>
+  </div>`;
 }
 
 function renderSelectedEvent(event, config, lang) {

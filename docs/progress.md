@@ -70,3 +70,9 @@ Finish: new standalone repository has no base branch or remote integration targe
 - Brought selected events, dates, city, and directions into the hero. Fixed first-load section links and upfront recovery for malformed event links. Date-only countdowns now show calendar days or “Today · Time to be confirmed” inside each card. The shared link preview omits event-specific dates.
 - Shortened the opening to 2.4 seconds. Centered the 3D spread, fixed the illustration inset, and added the invited events with dates and cities in English and Hindi. Verified the spread in Chromium at 320 × 568, 390 × 844, 844 × 390, and 1366 × 768. Long Hindi names moved to the inside cover when needed.
 - The hinge now follows the projected width of the spread through the turn. The opening text fades before the invitation appears, and scroll lock reserves the space used by a visible scrollbar. The optional Chromium regression samples the whole animation every 10 ms.
+
+## 2026-12-12 · Celebration cards and Hindi dates
+
+- Centered the event actions and map controls. The desktop cards align their action rows while each map can open independently.
+- Restored the live days, hours, minutes, and seconds display inside each eligible card. Date-only timers count down to the start of the date in the configured time zone and then show “Today · Time to be confirmed”.
+- The Hindi hero schedule spells out the month. Added Chromium checks for card alignment, map expansion, and countdown transitions at 320px.

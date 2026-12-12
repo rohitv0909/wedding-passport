@@ -112,8 +112,16 @@ test('a single reception invitation puts the selected title, date, venue, and di
 test('a two-event invitation links to each selected card and its own map from the hero schedule', () => {
   const html = view.renderInvitation(landingConfig(), new URLSearchParams());
   const hero = html.slice(html.indexOf('id="invitation"'), html.indexOf('id="events"'));
-  assert.match(hero, /href="#wedding"[\s\S]+28 Jan[\s\S]+href="https:\/\/maps.app.goo.gl\/wedding"/);
-  assert.match(hero, /href="#reception"[\s\S]+30 Jan[\s\S]+href="https:\/\/maps.app.goo.gl\/reception"/);
+  assert.match(hero, /href="#wedding"[\s\S]+28 Jan<\/[\s\S]+href="https:\/\/maps.app.goo.gl\/wedding"/);
+  assert.match(hero, /href="#reception"[\s\S]+30 Jan<\/[\s\S]+href="https:\/\/maps.app.goo.gl\/reception"/);
+});
+
+test('the Hindi hero schedule spells out the month and omits the year', () => {
+  const edited = landingConfig();
+  edited.events[1].startAt = '2027-02-02T19:00:00+05:30';
+  const html = view.renderInvitation(edited, new URLSearchParams('l=hi'));
+  const hero = html.slice(html.indexOf('id="invitation"'), html.indexOf('id="events"'));
+  assert.deepEqual([...hero.matchAll(/class="schedule-date">([^<]+)</g)].map(match => match[1]), ['28 जनवरी', '2 फ़रवरी']);
 });
 
 const countdownView = (extra = {}) => {
@@ -130,19 +138,21 @@ function eventArticle(html, id) {
     .split('</article>').find(article => article.includes('id="' + id + '"'));
 }
 
-test('timed countdown shows days and sub-day precision below the wedding actions', () => {
+test('timed countdown shows all four units below the wedding actions', () => {
   const html = view.renderInvitation(countdownView(), new URLSearchParams(), new Date('2027-02-23T12:58:55Z'));
   const card = eventArticle(html, 'wedding');
   assert.match(card, /class="event-actions"[\s\S]+role="timer"/);
   assert.doesNotMatch(card, /aria-live/);
-  assert.match(card, /2 days[\s\S]+0?0 hours[\s\S]+31 minutes/);
+  const visibleText = card.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  assert.match(visibleText, /2 Days 00 Hours 31 Minutes 05 Seconds/);
 });
 
 test('date-only countdown shows the calendar day in India and never says a start time is known', () => {
   const render = when => view.renderInvitation(countdownView(), new URLSearchParams('e=r'), new Date(when));
   const upcoming = eventArticle(render('2027-02-26T18:29:59Z'), 'reception');
-  assert.match(upcoming, /role="timer"[\s\S]+1 day to go/);
-  assert.doesNotMatch(upcoming, /hours|minutes|seconds/);
+  assert.match(upcoming, /role="timer"[\s\S]+Countdown to the date/);
+  const visibleText = upcoming.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  assert.match(visibleText, /0 Days 00 Hours 00 Minutes 01 Seconds/);
   const today = eventArticle(render('2027-02-26T18:30:00Z'), 'reception');
   assert.match(today, /role="timer"[\s\S]+Today · Time to be confirmed/);
   assert.doesNotMatch(today, /have begun/);
@@ -165,7 +175,8 @@ test('only the enabled event shows a countdown, with localized copy during a tim
   assert.equal(html.match(/role="timer"/g).length, 1);
   const live = view.renderInvitation(countdownView(), new URLSearchParams('lang=hi'), new Date('2027-02-25T14:00:00Z'));
   assert.match(eventArticle(live, 'wedding'), /समारोह शुरू हो चुका है/);
-  assert.match(eventArticle(live, 'reception'), /दिन बाकी/);
+  const reception = eventArticle(live, 'reception').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  assert.match(reception, /समारोह की तारीख तक 1 दिन 04 घंटे 30 मिनट 00 सेकंड/);
   const english = view.renderInvitation(countdownView(), new URLSearchParams(), new Date('2027-02-25T14:00:00Z'));
   assert.match(eventArticle(english, 'wedding'), /The celebration has begun/);
 });

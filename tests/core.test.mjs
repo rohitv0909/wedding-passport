@@ -220,15 +220,15 @@ test('countdownState: without endAt the event lasts until the end of its calenda
   assert.equal(core.countdownState(event, 'Asia/Kolkata', at('2027-02-25T18:30:00Z')).state, 'past');
 });
 
-test('countdownState: date-only counts calendar days and reports today in IST and DST zones', () => {
+test('countdownState: date-only counts down to the start of the date in IST and DST zones', () => {
   const dateOnly = startAt => ({ id: 'wedding', startAt });
   const ist = core.countdownState(dateOnly('2027-01-28'), 'Asia/Kolkata', at('2027-01-01T00:00:00Z'));
   assert.equal(ist.precision, 'day');
-  assert.equal(ist.parts.days, 27);
+  assert.deepEqual(ist.parts, { days: 26, hours: 18, minutes: 30, seconds: 0 });
   assert.equal(ist.target.toISOString(), '2027-01-27T18:30:00.000Z');
   const justBefore = core.countdownState(dateOnly('2027-01-28'), 'Asia/Kolkata', at('2027-01-27T18:29:59Z'));
   assert.equal(justBefore.state, 'upcoming');
-  assert.equal(justBefore.parts.days, 1);
+  assert.deepEqual(justBefore.parts, { days: 0, hours: 0, minutes: 0, seconds: 1 });
   assert.equal(core.countdownState(dateOnly('2027-01-28'), 'Asia/Kolkata', at('2027-01-27T18:30:00Z')).state, 'today');
   assert.equal(core.countdownState(dateOnly('2027-01-28'), 'Asia/Kolkata', at('2027-01-28T18:30:00Z')).state, 'past');
   const winter = core.countdownState(dateOnly('2027-01-15'), 'America/New_York', at('2027-01-01T00:00:00Z'));

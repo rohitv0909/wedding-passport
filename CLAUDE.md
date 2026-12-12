@@ -47,9 +47,9 @@ node scripts/serve.mjs                     # http://127.0.0.1:4173
 ### Countdown
 - **Config:** `countdown: { wedding: bool, reception: bool }`. The owner can turn on one, both or neither; a missing key means off.
 - **When it shows:** only for events that are switched on **and** included in the guest's link **and** have a valid `startAt`.
-- Date-only `startAt` shows calendar days remaining in `config.timeZone`, then “Today · Time to be confirmed”. The countdown disappears after the event date.
+- Date-only `startAt` counts down to the beginning of the date in `config.timeZone`, then shows “Today · Time to be confirmed”. The countdown disappears after the event date.
 - Timed `startAt` counts down to the configured start, displays the live state during the event, and hides the countdown at `endAt` or the next local midnight. `zonedMidnight` handles zones with skipped midnights, including Santiago and Havana.
-- The countdown sits inside each event card with `role="timer"` and no live announcements. `app.js` updates the visible text from one interval per render.
+- The countdown shows days, hours, minutes, and seconds inside each event card with `role="timer"` and no live announcements. `app.js` updates the numbers from one interval per render.
 
 ### Guest links (short format)
 - **Parameters:**

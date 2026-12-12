@@ -29,11 +29,12 @@ export function formatEventDate(value, timeZone = 'Asia/Kolkata', lang = 'en', {
   if (!date) return null;
   if (!timedDate) timeZone = 'UTC'; // Keep a date-only invitation on its named day.
   const locale = lang === 'hi' ? 'hi-IN' : 'en-IN';
+  const month = short && lang !== 'hi' ? 'short' : 'long';
   // An invalid zone is diagnosed by validateConfig; keep the invitation usable.
   try { new Intl.DateTimeFormat('en', { timeZone }).format(date); }
   catch { timeZone = 'Asia/Kolkata'; }
   return {
-    date: new Intl.DateTimeFormat(locale, short ? { timeZone, day: 'numeric', month: 'short' } : { timeZone, day: 'numeric', month: 'long', year: 'numeric' }).format(date),
+    date: new Intl.DateTimeFormat(locale, { timeZone, day: 'numeric', month, year: short ? undefined : 'numeric' }).format(date),
     time: timedDate ? new Intl.DateTimeFormat(locale, { timeZone, hour: 'numeric', minute: '2-digit', hour12: true }).format(date) : null,
     zone: timedDate ? (timeZone === 'Asia/Kolkata' ? 'IST' : shortZoneName(timeZone, date)) : null,
   };
@@ -79,10 +80,10 @@ const usableZone = timeZone => {
 };
 
 // Pure countdown arithmetic shared by first render and the browser ticker.
-export function countdownFrom(startMs, endMs, nowMs) {
+export function countdownFrom(startMs, endMs, nowMs, precision = 'time') {
   if (nowMs >= endMs) return { state: 'past', parts: { days: 0, hours: 0, minutes: 0, seconds: 0 } };
-  if (nowMs >= startMs) return { state: 'live', parts: { days: 0, hours: 0, minutes: 0, seconds: 0 } };
-  const total = Math.floor((startMs - nowMs) / 1000);
+  if (nowMs >= startMs) return { state: precision === 'day' ? 'today' : 'live', parts: { days: 0, hours: 0, minutes: 0, seconds: 0 } };
+  const total = Math.ceil((startMs - nowMs) / 1000);
   return { state: 'upcoming', parts: { days: Math.floor(total / 86400), hours: Math.floor(total % 86400 / 3600), minutes: Math.floor(total % 3600 / 60), seconds: total % 60 } };
 }
 
@@ -99,14 +100,11 @@ export function countdownState(event, timeZone = 'Asia/Kolkata', now = new Date(
     [year, month, day] = event.startAt.split('-').map(Number);
     target = zonedMidnight(year, month, day, timeZone);
   }
-  const explicitEnd = parseDate(event.endAt);
+  const explicitEnd = timedStart && parseDate(event.endAt);
   const nextDay = new Date(Date.UTC(year, month - 1, day + 1));
   const end = explicitEnd && explicitEnd > target ? explicitEnd : zonedMidnight(nextDay.getUTCFullYear(), nextDay.getUTCMonth() + 1, nextDay.getUTCDate(), timeZone);
-  if (timedStart) return { ...countdownFrom(target.getTime(), end.getTime(), now.getTime()), precision: 'time', target, end };
-  const localToday = zonedParts(timeZone, now);
-  const days = (Date.UTC(year, month - 1, day) - Date.UTC(localToday.year, localToday.month - 1, localToday.day)) / 86400000;
-  const state = days > 0 ? 'upcoming' : days === 0 ? 'today' : 'past';
-  return { state, precision: 'day', parts: { days: Math.max(0, days) }, target, end };
+  const precision = timedStart ? 'time' : 'day';
+  return { ...countdownFrom(target.getTime(), end.getTime(), now.getTime(), precision), precision, target, end };
 }
 
 // Countdown cards to show: enabled in config, selected by the guest link, dated, and not yet over.

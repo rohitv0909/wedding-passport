@@ -1,17 +1,19 @@
-import { localized, safeUrl, makeCalendar, selectEvents, validateConfig, countdownFrom, countdownState } from './core.js';
-import { renderInvitation, languageFor, copy, countdownText } from './view.js';
+import { localized, safeUrl, makeCalendar, selectEvents, validateConfig, countdownFrom } from './core.js';
+import { renderInvitation, languageFor, copy, countdownNumber, countdownStatus } from './view.js';
 import { enhanceMotion } from './motion.js';
 
 const app = document.querySelector('#app');
 let params = new URLSearchParams(location.search);
-let config, audio, countdownTimer;
+let config, audio, countdownTimer, cardDetailsObserver;
 
 function render() {
   stopCountdown();
+  cardDetailsObserver?.disconnect();
   const lang = languageFor(config, params);
   document.documentElement.lang = lang;
   document.title = `${localized(config.couple?.partner1, lang)} & ${localized(config.couple?.partner2, lang)} | ${lang === 'hi' ? 'विवाह निमंत्रण' : 'Wedding Passport'}`;
   app.innerHTML = renderInvitation(config, params);
+  alignEventActions();
   const image = app.querySelector('.wedding-art');
   image?.addEventListener('error', () => {
     // Optional imagery must never obscure the invitation or its event details.
@@ -31,32 +33,53 @@ function stopCountdown() {
   countdownTimer = undefined;
 }
 
-// Keep countdown changes local to the event card. Date-only values change at local midnight.
+// Align the actions using only the details above them, so each map can expand independently.
+function alignEventActions() {
+  const grid = app.querySelector('.events-grid');
+  const details = grid?.querySelectorAll('.card-details-content');
+  if (!details || details.length < 2 || typeof ResizeObserver !== 'function') return;
+  const update = () => {
+    const height = Math.max(...Array.from(details, element => element.getBoundingClientRect().height));
+    grid.style.setProperty('--card-details-height', `${height}px`);
+  };
+  cardDetailsObserver = new ResizeObserver(update);
+  details.forEach(element => cardDetailsObserver.observe(element));
+  update();
+}
+
 function startCountdown(lang) {
-  const events = selectEvents(config.events, params);
-  const timers = [...app.querySelectorAll('[data-countdown]')].map(element => {
-    const event = events.find(item => item.id === element.dataset.countdown);
-    return { element, event, value: countdownState(event, config.timeZone) };
-  });
+  const timers = Array.from(app.querySelectorAll('[data-countdown]'), element => ({
+    element,
+    target: Number(element.dataset.target),
+    end: Number(element.dataset.end),
+    precision: element.dataset.precision,
+    running: element.querySelector('.countdown-running'),
+    status: element.querySelector('.countdown-status'),
+    units: element.querySelectorAll('[data-unit]'),
+  }));
   if (!timers.length) return;
-  let lastMinute;
   const tick = () => {
-    const now = new Date();
-    const minute = Math.floor(now.getTime() / 60000);
-    for (const timer of timers) {
-      const { element, event, value } = timer;
+    const now = Date.now();
+    for (const { element, target, end, precision, running, status, units } of timers) {
       if (element.hidden) continue;
-      if (value.precision === 'time') {
-        timer.value = { ...value, ...countdownFrom(value.target.getTime(), value.end.getTime(), now.getTime()) };
-      } else if (minute !== lastMinute) {
-        timer.value = countdownState(event, config.timeZone, now);
+      const { state, parts } = countdownFrom(target, end, now, precision);
+      if (state === 'past') {
+        element.hidden = true;
+      } else if (state === 'upcoming') {
+        running.hidden = false;
+        status.hidden = true;
+        for (const unit of units) {
+          const key = unit.dataset.unit;
+          const text = countdownNumber(key, parts[key]);
+          if (unit.textContent !== text) unit.textContent = text;
+        }
+      } else {
+        running.hidden = true;
+        status.hidden = false;
+        const text = countdownStatus(state, lang);
+        if (status.textContent !== text) status.textContent = text;
       }
-      element.hidden = timer.value.state === 'past';
-      if (element.hidden) continue;
-      const label = countdownText(timer.value, lang);
-      if (element.textContent !== label) element.textContent = label;
     }
-    lastMinute = minute;
     if (timers.every(timer => timer.element.hidden)) stopCountdown();
   };
   countdownTimer = setInterval(tick, 1000);

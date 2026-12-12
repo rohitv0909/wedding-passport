@@ -140,7 +140,7 @@ endAt: null,
 
 ### Countdown
 
-Each event card can show a countdown below its practical details. Enable it in the config:
+Each event card can show a live countdown in days, hours, minutes, and seconds below its practical details. Enable it in the config:
 
 ```js
 countdown: {
@@ -150,7 +150,7 @@ countdown: {
 ```
 
 - A countdown requires an enabled event in the guest's link and a valid `startAt`.
-- With a date alone, the invitation shows days remaining. On the event date it shows “Today · Time to be confirmed” until the next day in `timeZone`.
+- With a date alone, the countdown runs to the beginning of that date in `timeZone`. On the day it shows “Today · Time to be confirmed” until the next day.
 - With a confirmed start time, it counts down to the actual start. “The celebration has begun” stays visible until `endAt` or the end of the event day in `timeZone`.
 - The countdown uses the guest's device clock.
 
@@ -314,7 +314,7 @@ npm.cmd test
 
 The tests cover event selection and guest links, Hindi and Unicode names, calendars and countdowns, studio draft and CSV behavior, WhatsApp messages, URL validation, config-driven rendering, the passport opening, and the preview server. Check actual venues, map destinations, and media in the browser.
 
-With Playwright and Chromium already installed, run `node tests/motion.browser.mjs` to check the opening's alignment through the turn and handoff. Set `PLAYWRIGHT_MODULE` to the installed Playwright module's path if it is outside the project.
+With Playwright and Chromium installed, run `node --test tests/*.browser.mjs` to check the opening animation, celebration card alignment, and live countdown transitions. Set `PLAYWRIGHT_MODULE` to the installed Playwright module's path if it is outside the project.
 
 If a development sandbox blocks the test server's loopback connection with `EACCES`, run this command in your regular project terminal or allow the test process loopback access.
 

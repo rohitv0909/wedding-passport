@@ -24,7 +24,7 @@ export const weddingConfig = {
   // Countdown shown in each event card. Set an event to true to
   // count down to it; false (or leaving it out) hides it. Cards only appear
   // for events the guest's link includes, and disappear once the event is over.
-  // A date-only startAt shows calendar days and marks the day without suggesting a start time.
+  // A date-only startAt counts down to the beginning of the date in timeZone.
   countdown: {
     wedding: true, // show a countdown to the wedding
     reception: true, // show a countdown to the reception
