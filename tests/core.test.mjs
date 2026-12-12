@@ -190,8 +190,8 @@ test('animation flags and countdown settings are validated', () => {
 });
 
 test('local or private hosts are recognised for the studio warning', () => {
-  for (const host of ['localhost', '127.0.0.1', '[::1]', '0.0.0.0', '10.1.2.3', '192.168.1.20', '172.16.0.1', '172.31.255.1', 'mylaptop.local', '169.254.10.1', '100.64.0.1', '100.127.255.255', '[fd12:3456::1]', '[fc00::1]', '[fe80::1]', '[febf::1]']) assert.equal(core.isLocalHost(host), true, host);
-  for (const host of ['example.com', '172.15.0.1', '172.32.0.1', '8.8.8.8', '192.169.0.1', 'local.example.com', '100.63.0.1', '100.128.0.1', '169.253.0.1', '[2001:db8::1]', '[fec0::1]', 'fdroid.org']) assert.equal(core.isLocalHost(host), false, host);
+  for (const host of ['localhost', 'COMPUTER.', '127.0.0.1', '[::]', '[::1]', '[::ffff:127.0.0.1]', '[::ffff:7f00:1]', '0.0.0.0', '10.1.2.3', '192.168.1.20', '172.16.0.1', '172.31.255.1', 'mylaptop.local', '169.254.10.1', '100.64.0.1', '100.127.255.255', '[fd12:3456::1]', '[fc00::1]', '[fe80::1]', '[febf::1]']) assert.equal(core.isLocalHost(host), true, host);
+  for (const host of ['example.com', '172.15.0.1', '172.32.0.1', '8.8.8.8', '192.169.0.1', 'local.example.com', '100.63.0.1', '100.128.0.1', '169.253.0.1', '[2001:db8::1]', '[fec0::1]', '[fc::1]', '[::ffff:808:808]', 'fdroid.org']) assert.equal(core.isLocalHost(host), false, host);
 });
 
 const at = iso => new Date(iso);
@@ -220,11 +220,16 @@ test('countdownState: without endAt the event lasts until the end of its calenda
   assert.equal(core.countdownState(event, 'Asia/Kolkata', at('2027-02-25T18:30:00Z')).state, 'past');
 });
 
-test('countdownState: date-only starts at midnight in the configured zone, including IST and DST zones', () => {
+test('countdownState: date-only counts calendar days and reports today in IST and DST zones', () => {
   const dateOnly = startAt => ({ id: 'wedding', startAt });
   const ist = core.countdownState(dateOnly('2027-01-28'), 'Asia/Kolkata', at('2027-01-01T00:00:00Z'));
+  assert.equal(ist.precision, 'day');
+  assert.equal(ist.parts.days, 27);
   assert.equal(ist.target.toISOString(), '2027-01-27T18:30:00.000Z');
-  assert.equal(core.countdownState(dateOnly('2027-01-28'), 'Asia/Kolkata', at('2027-01-27T18:30:00Z')).state, 'live');
+  const justBefore = core.countdownState(dateOnly('2027-01-28'), 'Asia/Kolkata', at('2027-01-27T18:29:59Z'));
+  assert.equal(justBefore.state, 'upcoming');
+  assert.equal(justBefore.parts.days, 1);
+  assert.equal(core.countdownState(dateOnly('2027-01-28'), 'Asia/Kolkata', at('2027-01-27T18:30:00Z')).state, 'today');
   assert.equal(core.countdownState(dateOnly('2027-01-28'), 'Asia/Kolkata', at('2027-01-28T18:30:00Z')).state, 'past');
   const winter = core.countdownState(dateOnly('2027-01-15'), 'America/New_York', at('2027-01-01T00:00:00Z'));
   assert.equal(winter.target.toISOString(), '2027-01-15T05:00:00.000Z');
@@ -233,8 +238,8 @@ test('countdownState: date-only starts at midnight in the configured zone, inclu
   // 14 March 2027 springs forward: it starts at midnight EST and ends at midnight EDT.
   const spring = core.countdownState(dateOnly('2027-03-14'), 'America/New_York', at('2027-03-14T12:00:00Z'));
   assert.equal(spring.target.toISOString(), '2027-03-14T05:00:00.000Z');
-  assert.equal(spring.state, 'live');
-  assert.equal(core.countdownState(dateOnly('2027-03-14'), 'America/New_York', at('2027-03-15T03:59:59Z')).state, 'live');
+  assert.equal(spring.state, 'today');
+  assert.equal(core.countdownState(dateOnly('2027-03-14'), 'America/New_York', at('2027-03-15T03:59:59Z')).state, 'today');
   assert.equal(core.countdownState(dateOnly('2027-03-14'), 'America/New_York', at('2027-03-15T04:00:00Z')).state, 'past');
 });
 
@@ -269,12 +274,12 @@ test('countdown midnight is correct where DST begins at midnight (no local midni
   // Santiago: 2026-09-06 00:00 does not exist; the day starts at 01:00 local = 04:00Z.
   assert.equal(state('2026-09-06', 'America/Santiago', '2026-09-01T00:00:00Z').target.toISOString(), '2026-09-06T04:00:00.000Z');
   assert.equal(state('2026-09-05', 'America/Santiago', '2026-09-01T00:00:00Z').end.toISOString(), '2026-09-06T04:00:00.000Z');
-  assert.equal(state('2026-09-05', 'America/Santiago', '2026-09-06T03:59:59Z').state, 'live');
+  assert.equal(state('2026-09-05', 'America/Santiago', '2026-09-06T03:59:59Z').state, 'today');
   assert.equal(state('2026-09-05', 'America/Santiago', '2026-09-06T04:00:00Z').state, 'past');
   // Havana: 2027-03-14 starts at 01:00 local = 05:00Z.
   assert.equal(state('2027-03-14', 'America/Havana', '2027-03-01T00:00:00Z').target.toISOString(), '2027-03-14T05:00:00.000Z');
   assert.equal(state('2027-03-13', 'America/Havana', '2027-03-01T00:00:00Z').end.toISOString(), '2027-03-14T05:00:00.000Z');
-  assert.equal(state('2027-03-13', 'America/Havana', '2027-03-14T04:59:59Z').state, 'live');
+  assert.equal(state('2027-03-13', 'America/Havana', '2027-03-14T04:59:59Z').state, 'today');
   assert.equal(state('2027-03-13', 'America/Havana', '2027-03-14T05:00:00Z').state, 'past');
   // Ordinary zones are unaffected.
   assert.equal(state('2027-01-28', 'Asia/Kolkata', '2027-01-01T00:00:00Z').target.toISOString(), '2027-01-27T18:30:00.000Z');
@@ -338,11 +343,15 @@ test('legacy guest, events and lang parameters still work; new names win', () =>
   assert.equal(core.languageFromParams(params('l=fr&lang=hi'), 'en'), 'en');
 });
 
-test('short event codes ignore unknown letters, and an unrecognised selection matches no event like legacy events=other', () => {
+test('short event codes validate the whole value while preserving supported combinations', () => {
   assert.deepEqual(eventIdsOf('e=r'), ['reception']);
   assert.deepEqual(eventIdsOf('e=wr'), ['wedding', 'reception']);
   assert.deepEqual(eventIdsOf('e=rw'), ['wedding', 'reception']);
-  assert.deepEqual(eventIdsOf('e=xr'), ['reception']);
+  assert.deepEqual(eventIdsOf('e=xr'), []);
+  assert.deepEqual(eventIdsOf('e=error'), []);
+  assert.deepEqual(eventIdsOf('e=wrw'), []);
+  assert.deepEqual(eventIdsOf('e=r&e=w'), []);
+  assert.deepEqual(eventIdsOf('e=%20r'), []);
   assert.deepEqual(eventIdsOf('e=x'), []);
   assert.deepEqual(eventIdsOf('e='), []);
   assert.deepEqual(eventIdsOf('events=other'), []);
@@ -363,8 +372,8 @@ test('inviteMessage is warm, bilingual and lists only invited events with the li
     assert.ok(text.includes('\u{1F942} *'));
     assert.ok(!text.includes('\u{1F48D}'));
     assert.ok(text.includes('\u{1F447}'));
-    assert.ok(text.includes('\u{1F64F}'));
-    assert.ok(text.split('\n').includes(sharedUrl));
+    assert.ok(text.endsWith(sharedUrl));
+    assert.doesNotMatch(text, /RSVP|कृपया निमंत्रण से उत्तर दें/);
   }
   assert.match(en, /\u{1F942} \*Reception\* — 27 February 2027\n/u);
   assert.match(en, /^\u{1F48C} \*The Sharma Family\*, you're invited!\nAarav & Ananya /u);
@@ -373,7 +382,6 @@ test('inviteMessage is warm, bilingual and lists only invited events with the li
   assert.match(hi, /^\u{1F48C} \*The Sharma Family\*, आप सादर आमंत्रित हैं!\nआरव और अनन्या /u);
   assert.ok(!hi.slice(0, hi.indexOf('http')).includes('&'));
   assert.doesNotMatch(hi, /Reception|Aarav|Dear/);
-  assert.ok(en.trimEnd().split('\n').at(-1).includes('\u{1F64F}'));
 });
 
 test('inviteMessage keeps config order, shows times, unknown dates, and a fallback greeting', () => {
@@ -415,4 +423,17 @@ test('whatsappShareUrl encodes the message and normalises the optional phone', (
   assert.equal(core.phoneNeedsCountryCode('919876543210'), false);
   assert.equal(core.phoneNeedsCountryCode(''), false);
   assert.equal(core.normalizePhone(''), '');
+});
+
+test('inviteMessage includes the selected city and a separate note ahead of the final link', () => {
+  const edited = structuredClone(inviteConfig);
+  edited.events[0].venue.city = { en: 'Kanpur', hi: 'कानपुर' };
+  edited.events[1].venue.city = { en: 'Lucknow', hi: 'लखनऊ' };
+  for (const [lang, city] of [['en', 'Lucknow'], ['hi', 'लखनऊ']]) {
+    const text = core.inviteMessage(edited, { eventIds: ['reception'], lang, url: sharedUrl, note: '  See you soon!  ' });
+    assert.ok(text.includes(city));
+    assert.doesNotMatch(text, /Kanpur|कानपुर/);
+    assert.match(text, /\n\nSee you soon!\n\n/);
+    assert.equal(text.split('\n').at(-1), sharedUrl);
+  }
 });

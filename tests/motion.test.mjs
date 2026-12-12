@@ -7,6 +7,10 @@ const config = {
   defaultLanguage: 'en',
   couple: { partner1: { en: 'Rohit', hi: 'रोहित' }, partner2: { en: 'Riya', hi: 'रिया' } },
   invitation: { message: { en: 'Join our celebration.', hi: 'हमारी खुशी में शामिल हों।' } },
+  events: [
+    { id: 'wedding', title: { en: 'Wedding Ceremony', hi: 'विवाह समारोह' }, startAt: '2027-01-28', venue: { city: { en: 'Lucknow', hi: 'लखनऊ' } } },
+    { id: 'reception', title: { en: 'Reception', hi: 'स्वागत समारोह' }, startAt: '2027-01-30', venue: { city: { en: 'Lucknow', hi: 'लखनऊ' } } },
+  ],
 };
 
 test('a new visitor receives the opening sequence by default', () => {
@@ -20,6 +24,7 @@ test('reduced motion, disabled animation, disabled intro, and direct section lin
   assert.equal(motion.shouldPlayIntro({ ...config, animations: { enabled: false } }, {}), false);
   assert.equal(motion.shouldPlayIntro({ ...config, animations: { intro: false } }, {}), false);
   assert.equal(motion.shouldPlayIntro(config, { hash: '#events' }), false);
+  assert.equal(motion.shouldPlayIntro(config, { params: new URLSearchParams('e=xyz') }), false);
 });
 
 test('repeat visits skip the intro unless replay is explicitly configured', () => {
@@ -109,14 +114,16 @@ test('long names shrink to fit the passport page, and the message gives way only
   assert.equal(long.message.hidden, false);
   assert.equal(long.names.style.fontSize, '32px');
   const extreme = page(16);
-  motion.fitOpeningPaper(extreme.content, extreme.names, extreme.message);
+  assert.equal(motion.fitOpeningPaper(extreme.content, extreme.names, extreme.message), true);
   assert.equal(extreme.names.style.fontSize, '12px');
   assert.equal(extreme.message.hidden, true);
+  const split = page(17);
+  assert.equal(motion.fitOpeningPaper(split.content, split.names, split.message), false);
 });
 
 test('opening markup gives the cover separate front and inside faces', () => {
   const html = view.renderOpening(config, new URLSearchParams());
-  assert.match(html, /class="opening-cover"><div class="opening-cover-front">[\s\S]*?<\/div><div class="opening-cover-back"><\/div><\/div>/);
+  assert.match(html, /class="opening-cover">\s*<div class="opening-cover-front">[\s\S]*?<\/div>\s*<div class="opening-cover-back">/);
 });
 
 test('opening content uses configured names and escapes personalized guest text', () => {
@@ -137,4 +144,18 @@ test('the opening supports Hindi without splitting Devanagari names into letters
   assert.match(html, /रिया/);
   assert.match(html, /एनिमेशन छोड़ें/);
   assert.match(html, /हमारी खुशी में शामिल हों/);
+});
+
+test('the opening paper shows only the selected celebration in the invitation language', () => {
+  const html = view.renderOpening(config, new URLSearchParams('e=r&l=hi'));
+  assert.match(html, /स्वागत समारोह/);
+  assert.match(html, /30 जनवरी 2027/);
+  assert.match(html, /लखनऊ/);
+  assert.doesNotMatch(html, /विवाह समारोह|28 जनवरी|Lucknow|Reception/);
+});
+
+test('the opening paper pairs both celebrations with their dates and cities', () => {
+  const multiCity = { ...config, events: [config.events[0], { ...config.events[1], venue: { city: 'Kanpur' } }] };
+  const html = view.renderOpening(multiCity, new URLSearchParams('e=wr'));
+  assert.match(html, /Wedding Ceremony[^]*?28 January 2027[^]*?Lucknow[^]*?Reception[^]*?30 January 2027[^]*?Kanpur/);
 });

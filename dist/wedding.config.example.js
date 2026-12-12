@@ -20,10 +20,10 @@ export const weddingConfig = {
     introOncePerSession: true,
   },
 
-  // Countdown cards shown above the event details. Set an event to true to
+  // Countdown shown in each event card. Set an event to true to
   // count down to it; false (or leaving it out) hides it. Cards only appear
   // for events the guest's link includes, and disappear once the event is over.
-  // A date-only startAt counts down to midnight (start of that day) in timeZone.
+  // A date-only startAt shows calendar days and marks the day without suggesting a start time.
   countdown: {
     wedding: true, // show a countdown to the wedding
     reception: true, // show a countdown to the reception
@@ -54,6 +54,7 @@ export const weddingConfig = {
       startAt: "2027-02-25T19:00:00+05:30",
       endAt: "2027-02-25T23:30:00+05:30", // Optional. If provided, must be later than startAt.
       venue: {
+        city: { en: "Lucknow", hi: "लखनऊ" }, // Optional city shown in previews and messages.
         name: { en: "Ceremony Venue", hi: "विवाह स्थल" },
         address: { en: "", hi: "" },
         mapsUrl: "", // HTTPS Google Maps share link, e.g. https://maps.app.goo.gl/...
@@ -70,6 +71,7 @@ export const weddingConfig = {
       startAt: "2027-02-27", // Date only: shows the date, hides the time and calendar button.
       endAt: null,
       venue: {
+        city: { en: "Lucknow", hi: "लखनऊ" }, // Optional city shown in previews and messages.
         name: { en: "Reception Venue", hi: "स्वागत समारोह स्थल" },
         address: { en: "", hi: "" },
         mapsUrl: "",

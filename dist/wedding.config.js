@@ -21,10 +21,10 @@ export const weddingConfig = {
     introOncePerSession: true,
   },
 
-  // Countdown cards shown above the event details. Set an event to true to
+  // Countdown shown in each event card. Set an event to true to
   // count down to it; false (or leaving it out) hides it. Cards only appear
   // for events the guest's link includes, and disappear once the event is over.
-  // A date-only startAt counts down to midnight (start of that day) in timeZone.
+  // A date-only startAt shows calendar days and marks the day without suggesting a start time.
   countdown: {
     wedding: true, // show a countdown to the wedding
     reception: true, // show a countdown to the reception
@@ -57,7 +57,8 @@ export const weddingConfig = {
       startAt: "2027-01-28",
       endAt: null, // Optional. If provided, must be later than startAt.
       venue: {
-        name: { en: "Kashi Prassad Verma Palace", hi: "काशी प्रसाद वर्मा पैलेस" },
+        city: { en: "Lucknow", hi: "लखनऊ" }, // Optional city shown in previews and messages.
+        name: { en: "Kashi Palace", hi: "काशी पैलेस" },
         address: {
           en: "NH-56, Sultanpur Road, Kabirpur, Gosaiganj, Lucknow, Uttar Pradesh 226501",
           hi: "एनएच-56, सुल्तानपुर रोड, कबीरपुर, गोसाईंगंज, लखनऊ, उत्तर प्रदेश 226501",
@@ -76,6 +77,7 @@ export const weddingConfig = {
       startAt: "2027-01-30", // Date confirmed; add an IST time when known.
       endAt: null,
       venue: {
+        city: { en: "Lucknow", hi: "लखनऊ" }, // Optional city shown in previews and messages.
         name: { en: "Kalyan Mandap, Sector 1, Vikas Nagar", hi: "कल्याण मंडप, सेक्टर 1, विकास नगर" },
         address: {
           en: "1/209, Vikas Nagar Rd, Sector 1, Vikas Nagar, Lucknow, Uttar Pradesh 226022",

@@ -56,3 +56,12 @@ test('the studio defaults its website address to config.siteUrl and the config v
   assert.equal(core.validateConfig({ ...weddingConfig, siteUrl: 'http://example.com/' }).length, 1);
   assert.equal(core.validateConfig({ ...weddingConfig, siteUrl: 'https://example.com/x' }).length, 1);
 });
+
+test('all public descriptions are event-neutral and agree across share services', async () => {
+  const html = await read('dist/index.html');
+  const description = meta(html, 'name', 'description');
+  assert.match(description, /Rohit.*Riya.*Lucknow/);
+  assert.doesNotMatch(description, /\d|reception|ceremony/i);
+  assert.equal(meta(html, 'property', 'og:description'), description);
+  assert.equal(meta(html, 'name', 'twitter:description'), description);
+});

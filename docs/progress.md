@@ -57,3 +57,16 @@ Finish: new standalone repository has no base branch or remote integration targe
 - Static Open Graph/Twitter/canonical tags in dist/index.html with absolute URLs; dist/assets/og-image.jpg (1200x630, 220 KB) cropped from the illustration. The hero illustration became a 337 KB JPEG (the 3.2 MB PNG had no transparency and was removed).
 - New optional config `siteUrl`: the studio's default Website address; validateConfig warns when it is not https or lacks a trailing slash.
 - New tests/deploy.test.mjs; full suite 65/65.
+
+## 2026-11-08: remove RSVP request from invite messages
+
+- Removed the closing RSVP request from generated English and Hindi WhatsApp invitations at the owner's request. Messages now end with the invitation link on its own line.
+- Updated the existing bilingual message check to require the link as the final line and no RSVP request; it failed before the change.
+- Verification: full suite 65/65 passed; core.js syntax and diff whitespace checks passed.
+
+## 2026-12-12 · Product review follow-up
+
+- Rebuilt the studio around one live draft with a personal note, current message and recipient summary, and one-at-a-time CSV imports. A new guest clears the last guest's number and note. Local addresses allow preview only.
+- Brought selected events, dates, city, and directions into the hero. Fixed first-load section links and upfront recovery for malformed event links. Date-only countdowns now show calendar days or “Today · Time to be confirmed” inside each card. The shared link preview omits event-specific dates.
+- Shortened the opening to 2.4 seconds. Centered the 3D spread, fixed the illustration inset, and added the invited events with dates and cities in English and Hindi. Verified the spread in Chromium at 320 × 568, 390 × 844, 844 × 390, and 1366 × 768. Long Hindi names moved to the inside cover when needed.
+- The hinge now follows the projected width of the spread through the turn. The opening text fades before the invitation appears, and scroll lock reserves the space used by a visible scrollbar. The optional Chromium regression samples the whole animation every 10 ms.

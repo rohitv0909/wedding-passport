@@ -1,6 +1,6 @@
 # wedding-passport — agent reference
 
-Bilingual (en/hi) wedding invitation for **Rohit & Riya** (wedding 2027-01-28, reception 2027-01-30, Asia/Kolkata), plus a guest-link "studio" for sending personalised WhatsApp invites. The README is the owner's guide. This file is for agents: how the project is deployed, what conventions to keep, and what was decided and why. Last updated 2026-11-08.
+Bilingual (en/hi) wedding invitation for **Rohit & Riya** (wedding 2027-01-28, reception 2027-01-30, Asia/Kolkata), plus a guest-link "studio" for sending personalised WhatsApp invites. The README is the owner's guide. This file covers deployment and project conventions. Last updated 2026-12-12.
 
 ## Live deployment
 
@@ -25,11 +25,11 @@ Bilingual (en/hi) wedding invitation for **Rohit & Riya** (wedding 2027-01-28, r
 - **`dist/core.js`:** pure helpers: dates and time zones, countdown, links, the WhatsApp message, `validateConfig`, calendar `.ics`.
 - **`dist/view.js`:** all markup, plus the `copy` strings in **both en and hi**. Escape every interpolated value with `h()`.
 - **`dist/app.js`:** the invitation page controller: render, language switch, the countdown ticker, music, calendar. It sets `data-ready="1"` once the first render is done.
-- **`dist/create.html` / `dist/create.js`:** the studio. It builds the short link, the WhatsApp message, Copy/Send, and the phone field.
+- **`dist/create.html` / `dist/create.js`** render the studio and its share actions. `studio-draft.js` handles draft and CSV behavior. `studio-copy.js` holds the studio's translations. `studio.css` styles the studio.
 - **`dist/motion.js` / `motion.css`:** the passport intro and scroll reveals.
 - **`dist/index.html`:** static OG/Twitter tags (WhatsApp doesn't run JS), and an inline fallback that shows a bilingual "couldn't load" message if the app hasn't set `data-ready` within 8 seconds.
 - **`scripts/serve.mjs`:** local preview at http://127.0.0.1:4173 (no-store headers).
-- **`tests/*.test.mjs`:** `node:test`. As of 2026-11-08: 65 tests, all green.
+- **`tests/*.test.mjs`** run with `node:test`.
 
 ## Commands
 
@@ -47,41 +47,44 @@ node scripts/serve.mjs                     # http://127.0.0.1:4173
 ### Countdown
 - **Config:** `countdown: { wedding: bool, reception: bool }`. The owner can turn on one, both or neither; a missing key means off.
 - **When it shows:** only for events that are switched on **and** included in the guest's link **and** have a valid `startAt`.
-- **Date-only `startAt`** counts down to midnight in `config.timeZone`. `zonedMidnight` handles daylight saving, including zones where midnight is skipped (Santiago, Havana).
-- **States:**
-  - *upcoming*: days/hours/minutes/seconds
-  - *live*: "celebrations have begun", until `endAt`, or the end of that day in the zone if there's no `endAt`
-  - *past*: the card is hidden; the section disappears once every card is hidden
-- **Ticker:** a 1-second interval in `app.js`, cleared on every `render()`. It updates `textContent` only.
-- **Accessibility:** the grid has `role="timer"` and no `aria-live`. A screen-reader-only summary updates only when its text changes.
+- Date-only `startAt` shows calendar days remaining in `config.timeZone`, then “Today · Time to be confirmed”. The countdown disappears after the event date.
+- Timed `startAt` counts down to the configured start, displays the live state during the event, and hides the countdown at `endAt` or the next local midnight. `zonedMidnight` handles zones with skipped midnights, including Santiago and Havana.
+- The countdown sits inside each event card with `role="timer"` and no live announcements. `app.js` updates the visible text from one interval per render.
 
 ### Guest links (short format)
 - **Parameters:**
   - `g`: guest name
-  - `e`: event codes, `w` wedding, `r` reception; left out when all events are invited
+  - `e` accepts `w`, `r`, `wr`, or `rw`. Omit it when all events are invited.
   - `l`: language; left out when it equals `defaultLanguage`
   - Example: `?g=The+Sharma+Family&e=r`
 - **Legacy links:** `?guest=&events=&lang=` must keep working. New names take precedence (`params.has('l') ? l : lang`, and the same for `g` and `e`).
-- **Malformed `e`** (no recognised code) shows the same "doesn't match an event" message as a malformed legacy `events=`. It does not fall back to all events.
+- A malformed or repeated `e` shows the bilingual recovery screen. Legacy `events=` still accepts the recognised event IDs.
 - **Language switch:** it writes `l` and deletes `lang` with `history.replaceState`.
 - **`config.siteUrl`** (`https://rohitverma.site/wedding-invitation/`) is the studio's default base URL, so links generated locally still point at production.
 - **No external shortener, by decision:** it would send guest names to a third party, WhatsApp flags shortener links as spam, the links can rot, and the preview card would be lost. Link length is now dominated by the domain.
+- The landing page shows invited event dates, venues, and directions. On first render, the app resolves a visible fragment target under the sticky header. Language changes preserve the reading position.
 
 ### WhatsApp invite (studio)
-- **Message:** `inviteMessage(config, {guest, eventIds, lang, url})` in core.js.
+- The studio builds the message with `inviteMessage(config, {guest, eventIds, lang, url, note})` in `core.js`.
   - Name-first bold headline: `💌 *Name*, you're invited!`. `*`, `_` and `~` are stripped from the name.
   - Couple line: Hindi joins the names with **"और"**, English with "&".
-  - One line per invited event, with its date. The URL sits alone on its own line, then the RSVP line.
-- **Emojis:** only single-code-point, long-supported ones: 💌 💍 🥂 👇 🙏 (✨ is allowed but unused). Never use emojis that need U+FE0F or ZWJ sequences. Tests check that no U+FE0F, U+200D or U+FFFD appears.
+  - One line per invited event includes its date and optional `venue.city`. The optional personal note precedes the URL, which sits alone on the last line. The host can configure guest replies independently.
+- **Emojis:** only single-code-point, long-supported ones: 💌 💍 🥂 👇 (✨ is allowed but unused). Never use emojis that need U+FE0F or ZWJ sequences. Tests check that no U+FE0F, U+200D or U+FFFD appears.
 - **Share URL:** `whatsappShareUrl(text, phone)` builds `https://api.whatsapp.com/send?[phone=…&]text=…`. It uses api.whatsapp.com, not `wa.me`, because the `wa.me` redirect has been reported to mangle emojis on Web and desktop. This hasn't been verified on real devices; test-send to yourself.
 - **Phone numbers:** `normalizePhone` strips spaces, `+`, `-` and brackets, then requires `^[1-9]\d{6,14}$`. A bare 10-digit number typed without `+` gets an "Add the country code, e.g. +91" hint and is left out of the link (98… would otherwise go to Iran).
-- **Studio behaviour:** the message is editable. A hand-edited message survives input changes, and "Reset message" regenerates it. Copy and Send are disabled when the inputs are invalid.
+- The draft regenerates its message and link together whenever fields change. Changing the guest name clears the phone and note. The studio interface language preserves draft values. Local/private addresses allow preview only.
+- The optional CSV queue requires `guest` and accepts `phone`, `events`, `lang`, and `note`. It stores rows in page memory. Loading a row replaces the personal fields, and the host reviews and opens each WhatsApp message individually.
 - **RSVP prefill:** `whatsappUrl`, the guest-to-host reply link on the invitation page, is separate and still uses `wa.me`.
 
 ### Link previews
-- **Static tags:** the OG/Twitter tags in `dist/index.html` are hard-coded with absolute URLs. **If the couple names, dates or URL change, update them by hand.** A test checks that the og:title contains both English partner names from the config.
+- The OG/Twitter tags in `dist/index.html` are shared across invitations and use absolute URLs. Update them when the couple names, city, or website URL change. A test checks that `og:title` contains both English partner names and descriptions omit event dates.
 - **Image:** `dist/assets/og-image.jpg` is 1200×630, must stay **under 300 KB** (WhatsApp limit, enforced by a test), and is currently 215 KB.
 - **Robots:** `index.html` and `create.html` are `noindex`, which doesn't affect WhatsApp previews.
+
+### Passport opening
+
+- The native dialog plays a 2.4-second animation with a brief font wait. The inside spread shows the couple and the selected event titles, dates, and optional cities. If the names and events cannot fit on the right page together, the names move to the inside cover.
+- Skip, Escape, and completion dismiss the dialog and return focus to the invitation. Reduced motion, fragment links, invalid event selections, and return visits in the same tab bypass the opening. In preview, set `introOncePerSession` to `false` to replay on refresh.
 
 ### Other conventions
 - **Optional config values:** when a value is blank, hide the element; never render a dead control. Use `""` for blank text and `null` for unknown dates.

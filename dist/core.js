@@ -23,7 +23,7 @@ const parseDateOnly = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$
 
 const shortZoneName = (timeZone, date) => new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'short' }).formatToParts(date).find(part => part.type === 'timeZoneName')?.value || timeZone;
 
-export function formatEventDate(value, timeZone = 'Asia/Kolkata', lang = 'en') {
+export function formatEventDate(value, timeZone = 'Asia/Kolkata', lang = 'en', { short = false } = {}) {
   const timedDate = parseDate(value);
   const date = timedDate || parseDateOnly(value);
   if (!date) return null;
@@ -33,7 +33,7 @@ export function formatEventDate(value, timeZone = 'Asia/Kolkata', lang = 'en') {
   try { new Intl.DateTimeFormat('en', { timeZone }).format(date); }
   catch { timeZone = 'Asia/Kolkata'; }
   return {
-    date: new Intl.DateTimeFormat(locale, { timeZone, day: 'numeric', month: 'long', year: 'numeric' }).format(date),
+    date: new Intl.DateTimeFormat(locale, short ? { timeZone, day: 'numeric', month: 'short' } : { timeZone, day: 'numeric', month: 'long', year: 'numeric' }).format(date),
     time: timedDate ? new Intl.DateTimeFormat(locale, { timeZone, hour: 'numeric', minute: '2-digit', hour12: true }).format(date) : null,
     zone: timedDate ? (timeZone === 'Asia/Kolkata' ? 'IST' : shortZoneName(timeZone, date)) : null,
   };
@@ -47,8 +47,9 @@ export const languageFromParams = (params, defaultLanguage = 'en') => (((params.
 export function selectEvents(events, params) {
   const available = Array.isArray(events) ? events.filter(e => e && ['wedding', 'reception'].includes(e.id)) : [];
   if (params.has('e')) {
-    // Unknown codes are ignored; if none is recognised nothing matches, like an unrecognised legacy events value.
-    const wanted = new Set(Array.from(params.get('e').toLowerCase(), code => EVENT_CODES[code]).filter(Boolean));
+    const codes = params.get('e').toLowerCase();
+    if (params.getAll('e').length !== 1 || !['w', 'r', 'wr', 'rw'].includes(codes)) return [];
+    const wanted = new Set(Array.from(codes, code => EVENT_CODES[code]));
     return available.filter(e => wanted.has(e.id));
   }
   if (!params.has('events')) return available;
@@ -101,7 +102,11 @@ export function countdownState(event, timeZone = 'Asia/Kolkata', now = new Date(
   const explicitEnd = parseDate(event.endAt);
   const nextDay = new Date(Date.UTC(year, month - 1, day + 1));
   const end = explicitEnd && explicitEnd > target ? explicitEnd : zonedMidnight(nextDay.getUTCFullYear(), nextDay.getUTCMonth() + 1, nextDay.getUTCDate(), timeZone);
-  return { ...countdownFrom(target.getTime(), end.getTime(), now.getTime()), target, end };
+  if (timedStart) return { ...countdownFrom(target.getTime(), end.getTime(), now.getTime()), precision: 'time', target, end };
+  const localToday = zonedParts(timeZone, now);
+  const days = (Date.UTC(year, month - 1, day) - Date.UTC(localToday.year, localToday.month - 1, localToday.day)) / 86400000;
+  const state = days > 0 ? 'upcoming' : days === 0 ? 'today' : 'past';
+  return { state, precision: 'day', parts: { days: Math.max(0, days) }, target, end };
 }
 
 // Countdown cards to show: enabled in config, selected by the guest link, dated, and not yet over.
@@ -113,13 +118,22 @@ export function countdownItems(config, params, now = new Date()) {
 }
 
 export function isLocalHost(hostname) {
-  const host = String(hostname ?? '').toLowerCase().replace(/\.$/, '');
-  if (['localhost', '0.0.0.0', '[::1]', '::1'].includes(host) || host.endsWith('.local') || host.endsWith('.localhost')) return true;
-  if (/^\[?(f[cd][0-9a-f]{0,2}|fe[89ab][0-9a-f]?):/.test(host)) return true; // IPv6 unique-local and link-local
-  const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/);
-  if (!ipv4) return false;
-  const [a, b] = [+ipv4[1], +ipv4[2]];
-  return a === 127 || a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31) || (a === 169 && b === 254) || (a === 100 && b >= 64 && b <= 127);
+  const host = String(hostname ?? '').toLowerCase().replace(/\.$/, '').replace(/^\[|\]$/g, '');
+  if (!host) return false;
+  if (!/[.:]/.test(host) || host.endsWith('.local') || host.endsWith('.localhost')) return true;
+  if (host === '::' || host === '::1' || /^(?:f[cd][0-9a-f]{2}|fe[89ab][0-9a-f]):/.test(host)) return true;
+
+  // Browsers serialize IPv4-mapped IPv6 addresses with two hexadecimal groups.
+  const mapped = host.startsWith('::ffff:') ? host.slice('::ffff:'.length) : '';
+  const groups = mapped.match(/^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+  const ipv4 = groups ? groups.slice(1).flatMap(group => {
+    const number = Number.parseInt(group, 16);
+    return [number >> 8, number & 255];
+  }).join('.') : mapped || host;
+  const octets = ipv4.match(/^(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/);
+  if (!octets) return false;
+  const [a, b] = [+octets[1], +octets[2]];
+  return a === 0 || a === 127 || a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31) || (a === 169 && b === 254) || (a === 100 && b >= 64 && b <= 127);
 }
 
 export function buildInviteUrl(baseUrl, { guest = '', eventIds = [], lang = 'en', config = {} }) {
@@ -198,12 +212,12 @@ export function makeCalendar(event, config, lang = 'en', now = new Date()) {
 // Single code point, long-supported emoji only: no variation selectors or joiners, which older WhatsApp clients garble.
 const EVENT_EMOJI = { wedding: '\u{1F48D}', reception: '\u{1F942}' };
 const MESSAGE_COPY = {
-  en: { named: name => `*${name}*, you're invited!`, anonymous: "*You're invited!*", and: '&', invite: names => `${names} warmly invite you to celebrate with them.`, tba: 'Date to be announced', open: 'Open your invitation', close: 'Please RSVP from the invitation.' },
-  hi: { named: name => `*${name}*, आप सादर आमंत्रित हैं!`, anonymous: '*आप सादर आमंत्रित हैं!*', and: 'और', invite: names => `${names} आपको अपनी खुशियों में शामिल होने के लिए प्रेम से आमंत्रित करते हैं।`, tba: 'तिथि जल्द साझा की जाएगी', open: 'अपना निमंत्रण खोलें', close: 'कृपया निमंत्रण से उत्तर दें।' },
+  en: { named: name => `*${name}*, you're invited!`, anonymous: "*You're invited!*", and: '&', invite: names => `${names} warmly invite you to celebrate with them.`, tba: 'Date to be announced', open: 'Open your invitation' },
+  hi: { named: name => `*${name}*, आप सादर आमंत्रित हैं!`, anonymous: '*आप सादर आमंत्रित हैं!*', and: 'और', invite: names => `${names} आपको अपनी खुशियों में शामिल होने के लिए प्रेम से आमंत्रित करते हैं।`, tba: 'तिथि जल्द साझा की जाएगी', open: 'अपना निमंत्रण खोलें' },
 };
 
 // WhatsApp-formatted invitation text to send to a guest; the link sits alone on its line so a preview can be built.
-export function inviteMessage(config, { guest = '', eventIds = [], lang = 'en', url = '' }) {
+export function inviteMessage(config, { guest = '', eventIds = [], lang = 'en', url = '', note = '' }) {
   lang = lang === 'hi' ? 'hi' : 'en';
   const t = MESSAGE_COPY[lang];
   // WhatsApp formatting characters in a free-text name would break the bold headline.
@@ -212,14 +226,20 @@ export function inviteMessage(config, { guest = '', eventIds = [], lang = 'en', 
   const lines = selectEvents(config.events, new URLSearchParams()).filter(event => invited.has(event.id)).map(event => {
     const date = formatEventDate(event.startAt, config.timeZone, lang);
     const when = date ? (date.time ? `${date.date}, ${date.time} ${date.zone}` : date.date) : t.tba;
-    return `${EVENT_EMOJI[event.id]} *${localized(event.title, lang)}* — ${when}`;
+    const city = localized(event.venue?.city, lang);
+    const details = [when, city].filter(Boolean).join(' · ');
+    return `${EVENT_EMOJI[event.id]} *${localized(event.title, lang)}* — ${details}`;
   });
   const names = `${localized(config.couple?.partner1, lang)} ${t.and} ${localized(config.couple?.partner2, lang)}`;
-  return [`\u{1F48C} ${name ? t.named(name) : t.anonymous}`, t.invite(names), '', ...(lines.length ? [...lines, ''] : []), `${t.open} \u{1F447}`, url, '', `\u{1F64F} ${t.close}`].join('\n');
+  const personalNote = String(note ?? '').trim().replace(/[\uD800-\uDFFF]/gu, '\uFFFD');
+  return [`\u{1F48C} ${name ? t.named(name) : t.anonymous}`, t.invite(names), '', ...(lines.length ? [...lines, ''] : []), ...(personalNote ? [personalNote, ''] : []), `${t.open} \u{1F447}`, url].join('\n');
 }
 
 // Digits only, 7-15 long without a leading 0, or '' when the entry cannot be a phone number.
-export const normalizePhone = value => { const digits = String(value ?? '').replace(/[\s+\-()]/g, ''); return /^[1-9]\d{6,14}$/.test(digits) ? digits : ''; };
+export function normalizePhone(value) {
+  const digits = String(value ?? '').trim().replace(/^\+/, '').replace(/[\s\-()]/g, '');
+  return /^[1-9]\d{6,14}$/.test(digits) ? digits : '';
+}
 
 // A bare 10-digit national number (no +) would silently be read as another country's code.
 export const phoneNeedsCountryCode = value => !String(value ?? '').trim().startsWith('+') && /^\d{10}$/.test(String(value ?? '').replace(/[\s\-()]/g, ''));
@@ -227,7 +247,8 @@ export const phoneNeedsCountryCode = value => !String(value ?? '').trim().starts
 // api.whatsapp.com/send is used instead of wa.me, whose redirect can mangle 4-byte emoji on WhatsApp Web and desktop.
 export function whatsappShareUrl(text, phone = '') {
   const digits = normalizePhone(phone);
-  return `https://api.whatsapp.com/send?${digits ? `phone=${digits}&` : ''}text=${encodeURIComponent(text)}`;
+  const safeText = String(text).replace(/[\uD800-\uDFFF]/gu, '\uFFFD');
+  return `https://api.whatsapp.com/send?${digits ? `phone=${digits}&` : ''}text=${encodeURIComponent(safeText)}`;
 }
 
 export function whatsappUrl(event, config, lang = 'en', guest = '') {

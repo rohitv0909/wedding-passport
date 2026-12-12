@@ -1,10 +1,10 @@
-import { localized, safeUrl, makeCalendar, selectEvents, validateConfig, countdownFrom } from './core.js';
-import { renderInvitation, languageFor, copy, countdownSummary } from './view.js';
+import { localized, safeUrl, makeCalendar, selectEvents, validateConfig, countdownFrom, countdownState } from './core.js';
+import { renderInvitation, languageFor, copy, countdownText } from './view.js';
 import { enhanceMotion } from './motion.js';
 
 const app = document.querySelector('#app');
-const params = new URLSearchParams(location.search);
-let config, audio, shortcutObserver, countdownTimer;
+let params = new URLSearchParams(location.search);
+let config, audio, countdownTimer;
 
 function render() {
   stopCountdown();
@@ -22,7 +22,6 @@ function render() {
     console.warn('Wedding Passport: illustration could not load; check media.illustrationUrl.');
   }, { once: true });
   updateMusicButton();
-  watchDetailsShortcut();
   enhanceMotion(app, config, params);
   startCountdown(lang);
 }
@@ -32,39 +31,36 @@ function stopCountdown() {
   countdownTimer = undefined;
 }
 
-// Updates only the numbers each second; a card flips to live or disappears in place, so nothing re-renders.
+// Keep countdown changes local to the event card. Date-only values change at local midnight.
 function startCountdown(lang) {
-  const cards = [...app.querySelectorAll('[data-countdown]')];
-  if (!cards.length) return;
+  const events = selectEvents(config.events, params);
+  const timers = [...app.querySelectorAll('[data-countdown]')].map(element => {
+    const event = events.find(item => item.id === element.dataset.countdown);
+    return { element, event, value: countdownState(event, config.timeZone) };
+  });
+  if (!timers.length) return;
+  let lastMinute;
   const tick = () => {
-    let active = false;
-    for (const card of cards) {
-      if (card.hidden) continue;
-      const { state, parts } = countdownFrom(Date.parse(card.dataset.countdownTarget), Date.parse(card.dataset.countdownEnd), Date.now());
-      if (state === 'past') { card.hidden = true; continue; }
-      active = true;
-      if (state === 'live') {
-        if (card.dataset.state !== 'live') {
-          card.dataset.state = 'live';
-          card.querySelector('.countdown-units').hidden = true;
-          card.querySelector('.countdown-live').hidden = false;
-          card.querySelector('[data-countdown-summary]').textContent = copy[lang].countdownLive;
-        }
-        continue;
+    const now = new Date();
+    const minute = Math.floor(now.getTime() / 60000);
+    for (const timer of timers) {
+      const { element, event, value } = timer;
+      if (element.hidden) continue;
+      if (value.precision === 'time') {
+        timer.value = { ...value, ...countdownFrom(value.target.getTime(), value.end.getTime(), now.getTime()) };
+      } else if (minute !== lastMinute) {
+        timer.value = countdownState(event, config.timeZone, now);
       }
-      for (const [unit, value] of Object.entries(parts)) {
-        const text = unit === 'days' ? String(value) : String(value).padStart(2, '0');
-        const element = card.querySelector(`[data-unit="${unit}"]`);
-        if (element.textContent !== text) element.textContent = text;
-      }
-      const summary = card.querySelector('[data-countdown-summary]'), label = countdownSummary(parts, lang);
-      if (summary.textContent !== label) summary.textContent = label;
+      element.hidden = timer.value.state === 'past';
+      if (element.hidden) continue;
+      const label = countdownText(timer.value, lang);
+      if (element.textContent !== label) element.textContent = label;
     }
-    if (!cards.some(card => !card.hidden)) app.querySelector('#countdown')?.setAttribute('hidden', '');
-    if (!active) stopCountdown();
+    lastMinute = minute;
+    if (timers.every(timer => timer.element.hidden)) stopCountdown();
   };
-  tick();
   countdownTimer = setInterval(tick, 1000);
+  tick();
 }
 
 // The other language changes text heights; remember the card or section the guest is reading so it stays put.
@@ -78,15 +74,15 @@ function readingAnchor() {
   return anchor && { id: anchor.id, top: anchor.getBoundingClientRect().top };
 }
 
-// The mobile "event details" shortcut only helps before the guest reaches the details; afterwards it covers them.
-function watchDetailsShortcut() {
-  shortcutObserver?.disconnect();
-  const events = app.querySelector('#events');
-  if (!events || typeof IntersectionObserver !== 'function') return;
-  shortcutObserver = new IntersectionObserver(([entry]) => {
-    document.body.classList.toggle('details-reached', entry.isIntersecting || entry.boundingClientRect.top < 0);
-  });
-  shortcutObserver.observe(events);
+// The URL fragment may have been processed before the asynchronous config added its target.
+function restoreInitialFragment() {
+  let id;
+  try { id = decodeURIComponent(location.hash.slice(1)); }
+  catch { return; }
+  const target = id && document.getElementById(id);
+  if (!target || !app.contains(target) || !target.matches('main section, main article') || !target.getClientRects().length) return;
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ block: 'start', behavior: 'instant' });
 }
 
 function updateMusicButton() {
@@ -112,7 +108,6 @@ app.addEventListener('click', async event => {
     if (reading) window.scrollBy({ top: reading.getBoundingClientRect().top - anchor.top, behavior: 'instant' });
     app.querySelector(`[data-lang="${target.dataset.lang}"]`)?.focus({ preventScroll: true });
   }
-  if (target.hasAttribute('data-open')) document.body.classList.add('passport-open');
   if (target.dataset.calendar) {
     const selected = selectEvents(config.events, params).find(item => item.id === target.dataset.calendar);
     if (!selected) return;
@@ -144,12 +139,18 @@ app.addEventListener('click', async event => {
   }
 });
 
+window.addEventListener('popstate', () => {
+  params = new URLSearchParams(location.search);
+  if (config && document.documentElement.lang !== languageFor(config, params)) render();
+});
+
 try {
   ({ weddingConfig: config } = await import('./wedding.config.js'));
   const issues = validateConfig(config);
   if (issues.length) console.warn('Wedding Passport configuration:\n' + issues.join('\n'));
   if (!config || typeof config !== 'object') throw new Error('weddingConfig is missing.');
   render();
+  restoreInitialFragment();
   document.documentElement.dataset.ready = '1';
 } catch (error) {
   console.error('Wedding Passport: check dist/wedding.config.js.', error);
